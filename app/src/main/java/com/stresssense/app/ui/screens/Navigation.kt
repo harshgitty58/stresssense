@@ -115,6 +115,7 @@ fun StressSenseApp(vm: StressSenseViewModel = viewModel()) {
                         state = analytics,
                         insightsState = insights,
                         onFilterSelect = vm::selectAnalyticsFilter,
+                        onExportPdf = { vm.exportAnalyticsPdf(context) }
                     )
                     NavDest.PROFILE -> ProfileScreen(
                         state = profile,
