@@ -1,0 +1,563 @@
+﻿> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:generateDebugResValues
+> Task :app:checkDebugAarMetadata
+> Task :app:mapDebugSourceSetPaths
+> Task :app:generateDebugResources
+> Task :app:packageDebugResources
+> Task :app:mergeDebugResources
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDebug
+> Task :app:parseDebugLocalResources
+
+> Task :app:processDebugMainManifest
+[androidx.vectordrawable:vectordrawable-animated:1.0.0] C:\Users\HP\.gradle\caches\8.13\transforms\ea9da3d2e3931a8f3d0055dee06ac91c\transformed\vectordrawable-animated-1.0.0\AndroidManifest.xml Warning:
+	Namespace 'androidx.vectordrawable' is used in multiple modules and/or libraries: androidx.vectordrawable:vectordrawable-animated:1.0.0, androidx.vectordrawable:vectordrawable:1.0.0. Please ensure that all modules and libraries have a unique namespace. For more information, See https://developer.android.com/studio/build/configure-app-module#set-namespace
+
+> Task :app:processDebugManifest
+> Task :app:processDebugManifestForPackage
+> Task :app:processDebugResources
+
+> Task :app:compileDebugKotlin FAILED
+./gradlew : e: org.jetbrains.kotlin.util.FileA
+nalysisException: While analysing 
+E:/Harsh/VIT/SY/SEM IV/Hackathons/Pragyantra/a
+pp/src/main/java/com/stresssense/app/MainActiv
+ity.kt:14:5: 
+java.lang.IllegalArgumentException: source 
+must not be null
+At line:1 char:1
++ ./gradlew compileDebugKotlin > 
+build_errors_8.txt 2>&1
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ( 
+   e: org.jetbrain...ust not be null:String)  
+   [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandEr 
+   ror
+ 
+	at org.jetbrains.kotlin.util.AnalysisExceptio
+nsKt.wrapIntoFileAnalysisExceptionIfNeeded(Ana
+lysisExceptions.kt:57)
+	at org.jetbrains.kotlin.fir.FirCliExceptionHa
+ndler.handleExceptionOnFileAnalysis(Utils.kt:2
+49)
+	at org.jetbrains.kotlin.fir.pipeline.AnalyseK
+t.runCheckers(analyse.kt:68)
+	at org.jetbrains.kotlin.fir.pipeline.FirUtils
+Kt.resolveAndCheckFir(firUtils.kt:77)
+	at org.jetbrains.kotlin.fir.pipeline.FirUtils
+Kt.buildResolveAndCheckFirViaLightTree(firUtil
+s.kt:88)
+	at org.jetbrains.kotlin.cli.jvm.compiler.pipe
+line.JvmCompilerPipelineLightTreeKt.compileMod
+uleToAnalyzedFirViaLightTreeIncrementally(jvmC
+ompilerPipelineLightTree.kt:347)
+	at org.jetbrains.kotlin.cli.jvm.compiler.pipe
+line.JvmCompilerPipelineLightTreeKt.compileMod
+uleToAnalyzedFirViaLightTree(jvmCompilerPipeli
+neLightTree.kt:272)
+	at org.jetbrains.kotlin.cli.jvm.compiler.pipe
+line.JvmCompilerPipelineLightTreeKt.compileMod
+ule(jvmCompilerPipelineLightTree.kt:250)
+	at org.jetbrains.kotlin.cli.jvm.compiler.pipe
+line.JvmCompilerPipelineLightTreeKt.compileSin
+gleModuleUsingFrontendIrAndLightTree(jvmCompil
+erPipelineLightTree.kt:231)
+	at org.jetbrains.kotlin.cli.jvm.compiler.pipe
+line.JvmCompilerPipelineLightTreeKt.compileMod
+ulesUsingFrontendIrAndLightTree(jvmCompilerPip
+elineLightTree.kt:86)
+	at org.jetbrains.kotlin.cli.jvm.K2JVMCompiler
+.doExecute(K2JVMCompiler.kt:146)
+	at org.jetbrains.kotlin.cli.jvm.K2JVMCompiler
+.doExecute(K2JVMCompiler.kt:43)
+	at org.jetbrains.kotlin.cli.common.CLICompile
+r.execImpl(CLICompiler.kt:102)
+	at org.jetbrains.kotlin.cli.common.CLICompile
+r.exec(CLICompiler.kt:316)
+	at org.jetbrains.kotlin.incremental.Increment
+alJvmCompilerRunner.runCompiler(IncrementalJvm
+CompilerRunner.kt:464)
+	at org.jetbrains.kotlin.incremental.Increment
+alJvmCompilerRunner.runCompiler(IncrementalJvm
+CompilerRunner.kt:73)
+	at org.jetbrains.kotlin.incremental.Increment
+alCompilerRunner.doCompile(IncrementalCompiler
+Runner.kt:506)
+	at org.jetbrains.kotlin.incremental.Increment
+alCompilerRunner.compileImpl(IncrementalCompil
+erRunner.kt:423)
+	at org.jetbrains.kotlin.incremental.Increment
+alCompilerRunner.compileNonIncrementally(Incre
+mentalCompilerRunner.kt:301)
+	at org.jetbrains.kotlin.incremental.Increment
+alCompilerRunner.compile(IncrementalCompilerRu
+nner.kt:129)
+	at org.jetbrains.kotlin.daemon.CompileService
+ImplBase.execIncrementalCompiler(CompileServic
+eImpl.kt:674)
+	at org.jetbrains.kotlin.daemon.CompileService
+ImplBase.access$execIncrementalCompiler(Compil
+eServiceImpl.kt:91)
+	at org.jetbrains.kotlin.daemon.CompileService
+Impl.compile(CompileServiceImpl.kt:1659)
+	at java.base/jdk.internal.reflect.DirectMetho
+dHandleAccessor.invoke(Unknown Source)
+	at java.base/java.lang.reflect.Method.invoke(
+Unknown Source)
+	at java.rmi/sun.rmi.server.UnicastServerRef.d
+ispatch(Unknown Source)
+	at java.rmi/sun.rmi.transport.Transport$1.run
+(Unknown Source)
+	at java.rmi/sun.rmi.transport.Transport$1.run
+(Unknown Source)
+	at java.base/java.security.AccessController.d
+oPrivileged(Unknown Source)
+	at java.rmi/sun.rmi.transport.Transport.servi
+ceCall(Unknown Source)
+	at java.rmi/sun.rmi.transport.tcp.TCPTranspor
+t.handleMessages(Unknown Source)
+	at java.rmi/sun.rmi.transport.tcp.TCPTranspor
+t$ConnectionHandler.run0(Unknown Source)
+	at java.rmi/sun.rmi.transport.tcp.TCPTranspor
+t$ConnectionHandler.lambda$run$0(Unknown 
+Source)
+	at java.base/java.security.AccessController.d
+oPrivileged(Unknown Source)
+	at java.rmi/sun.rmi.transport.tcp.TCPTranspor
+t$ConnectionHandler.run(Unknown Source)
+	at java.base/java.util.concurrent.ThreadPoolE
+xecutor.runWorker(Unknown Source)
+	at java.base/java.util.concurrent.ThreadPoolE
+xecutor$Worker.run(Unknown Source)
+	at java.base/java.lang.Thread.run(Unknown 
+Source)
+Caused by: 
+java.lang.IllegalArgumentException: source 
+must not be null
+	at org.jetbrains.kotlin.diagnostics.KtDiagnos
+ticReportHelpersKt.requireNotNull(KtDiagnostic
+ReportHelpers.kt:68)
+	at org.jetbrains.kotlin.diagnostics.KtDiagnos
+ticReportHelpersKt.reportOn(KtDiagnosticReport
+Helpers.kt:39)
+	at org.jetbrains.kotlin.diagnostics.KtDiagnos
+ticReportHelpersKt.reportOn$default(KtDiagnost
+icReportHelpers.kt:31)
+	at org.jetbrains.kotlin.fir.analysis.checkers
+.expression.FirIncompatibleClassExpressionChec
+ker.checkSourceElement(FirIncompatibleClassExp
+ressionChecker.kt:50)
+	at org.jetbrains.kotlin.fir.analysis.checkers
+.expression.FirIncompatibleClassExpressionChec
+ker.checkType$checkers(FirIncompatibleClassExp
+ressionChecker.kt:42)
+	at org.jetbrains.kotlin.fir.analysis.checkers
+.type.FirIncompatibleClassTypeChecker.check(Fi
+rIncompatibleClassTypeChecker.kt:17)
+	at org.jetbrains.kotlin.fir.analysis.checkers
+.type.FirIncompatibleClassTypeChecker.check(Fi
+rIncompatibleClassTypeChecker.kt:15)
+	at org.jetbrains.kotlin.fir.analysis.collecto
+rs.components.TypeCheckersDiagnosticComponent.
+visitResolvedTypeRef(TypeCheckersDiagnosticCom
+ponent.kt:99)
+	at org.jetbrains.kotlin.fir.analysis.collecto
+rs.components.TypeCheckersDiagnosticComponent.
+visitResolvedTypeRef(TypeCheckersDiagnosticCom
+ponent.kt:19)
+	at org.jetbrains.kotlin.fir.types.FirResolved
+TypeRef.accept(FirResolvedTypeRef.kt:28)
+	at org.jetbrains.kotlin.fir.analysis.collecto
+rs.CheckerRunningDiagnosticCollectorVisitor.ch
+eckElement(CheckerRunningDiagnosticCollectorVi
+sitor.kt:24)
+	at org.jetbrains.kotlin.fir.analysis.collecto
+rs.AbstractDiagnosticCollectorVisitor.visitRes
+olvedTypeRef(AbstractDiagnosticCollectorVisito
+r.kt:248)
+	at org.jetbrains.kotlin.fir.analysis.collecto
+rs.AbstractDiagnosticCollectorVisitor.visitRes
+olvedTypeRef(AbstractDiagnosticCollectorVisito
+r.kt:30)
+	at org.jetbrains.kotlin.fir.types.FirResolved
+TypeRef.accept(FirResolvedTypeRef.kt:28)
+	at org.jetbrains.kotlin.fir.declarations.impl
+.FirSimpleFunctionImpl.acceptChildren(FirSimpl
+eFunctionImpl.kt:63)
+	at org.jetbrains.kotlin.fir.analysis.collecto
+rs.AbstractDiagnosticCollectorVisitor.visitNes
+tedElements(AbstractDiagnosticCollectorVisitor
+.kt:38)
+	at org.jetbrains.kotlin.fir.analysis.collecto
+rs.AbstractDiagnosticCollectorVisitor.visitWit
+hDeclarationAndReceiver(AbstractDiagnosticColl
+ectorVisitor.kt:311)
+	at org.jetbrains.kotlin.fir.analysis.collecto
+rs.AbstractDiagnosticCollectorVisitor.visitSim
+pleFunction(AbstractDiagnosticCollectorVisitor
+.kt:118)
+	at org.jetbrains.kotlin.fir.analysis.collecto
+rs.AbstractDiagnosticCollectorVisitor.visitSim
+pleFunction(AbstractDiagnosticCollectorVisitor
+.kt:30)
+	at org.jetbrains.kotlin.fir.declarations.FirS
+impleFunction.accept(FirSimpleFunction.kt:51)
+	at org.jetbrains.kotlin.fir.declarations.impl
+.FirRegularClassImpl.acceptChildren(FirRegular
+ClassImpl.kt:63)
+	at org.jetbrains.kotlin.fir.analysis.collecto
+rs.AbstractDiagnosticCollectorVisitor.visitNes
+tedElements(AbstractDiagnosticCollectorVisitor
+.kt:38)
+	at org.jetbrains.kotlin.fir.analysis.collecto
+rs.AbstractDiagnosticCollectorVisitor.visitWit
+hDeclarationAndReceiver(AbstractDiagnosticColl
+ectorVisitor.kt:311)
+	at org.jetbrains.kotlin.fir.analysis.collecto
+rs.AbstractDiagnosticCollectorVisitor.visitCla
+ssAndChildren(AbstractDiagnosticCollectorVisit
+or.kt:87)
+	at org.jetbrains.kotlin.fir.analysis.collecto
+rs.AbstractDiagnosticCollectorVisitor.visitReg
+ularClass(AbstractDiagnosticCollectorVisitor.k
+t:92)
+	at org.jetbrains.kotlin.fir.analysis.collecto
+rs.AbstractDiagnosticCollectorVisitor.visitReg
+ularClass(AbstractDiagnosticCollectorVisitor.k
+t:30)
+	at org.jetbrains.kotlin.fir.declarations.FirR
+egularClass.accept(FirRegularClass.kt:48)
+	at org.jetbrains.kotlin.fir.declarations.impl
+.FirFileImpl.acceptChildren(FirFileImpl.kt:57)
+	at org.jetbrains.kotlin.fir.analysis.collecto
+rs.AbstractDiagnosticCollectorVisitor.visitNes
+tedElements(AbstractDiagnosticCollectorVisitor
+.kt:38)
+	at org.jetbrains.kotlin.fir.analysis.collecto
+rs.AbstractDiagnosticCollectorVisitor.visitFil
+e(AbstractDiagnosticCollectorVisitor.kt:1151)
+	at org.jetbrains.kotlin.fir.analysis.collecto
+rs.AbstractDiagnosticCollectorVisitor.visitFil
+e(AbstractDiagnosticCollectorVisitor.kt:30)
+	at org.jetbrains.kotlin.fir.declarations.FirF
+ile.accept(FirFile.kt:42)
+	at org.jetbrains.kotlin.fir.analysis.collecto
+rs.AbstractDiagnosticCollector.collectDiagnost
+ics(AbstractDiagnosticCollector.kt:36)
+	at org.jetbrains.kotlin.fir.pipeline.AnalyseK
+t.runCheckers(analyse.kt:37)
+	... 35 more
+
+e: file:///C:/Users/HP/.gradle/caches/8.13/tra
+nsforms/009474917dc8e9752d8010b7be8640b2/trans
+formed/realtime-kt-api.jar!/META-INF/realtime-
+kt.kotlin_module Module was compiled with an 
+incompatible version of Kotlin. The binary 
+version of its metadata is 2.3.0, expected 
+version is 2.1.0.
+e: file:///C:/Users/HP/.gradle/caches/8.13/tra
+nsforms/341a48df0ab52b151b33673518ed7ac6/trans
+formed/postgrest-kt-api.jar!/META-INF/postgres
+t-kt.kotlin_module Module was compiled with 
+an incompatible version of Kotlin. The binary 
+version of its metadata is 2.3.0, expected 
+version is 2.1.0.
+e: file:///C:/Users/HP/.gradle/caches/8.13/tra
+nsforms/39a8f9ac3a55087a6fd06b25c52ce90c/trans
+formed/auth-kt-api.jar!/META-INF/auth-kt.kotli
+n_module Module was compiled with an 
+incompatible version of Kotlin. The binary 
+version of its metadata is 2.3.0, expected 
+version is 2.1.0.
+e: file:///C:/Users/HP/.gradle/caches/8.13/tra
+nsforms/6150aa2976b830c26ace9da1cdc2ffc8/trans
+formed/supabase-kt-api.jar!/META-INF/supabase-
+kt.kotlin_module Module was compiled with an 
+incompatible version of Kotlin. The binary 
+version of its metadata is 2.3.0, expected 
+version is 2.1.0.
+e: file:///C:/Users/HP/.gradle/caches/modules-
+2/files-2.1/io.ktor/ktor-client-android-jvm/3.
+4.2/3a45cd7ff4dd205471b0c8cd500dd52526c5b65e/k
+tor-client-android-jvm-3.4.2.jar!/META-INF/kto
+r-client-android.kotlin_module Module was 
+compiled with an incompatible version of 
+Kotlin. The binary version of its metadata is 
+2.3.0, expected version is 2.1.0.
+e: file:///C:/Users/HP/.gradle/caches/modules-
+2/files-2.1/io.ktor/ktor-client-content-negoti
+ation-jvm/3.4.2/ef4b231d17791a8adf9222c3be72d9
+91bda94d49/ktor-client-content-negotiation-jvm
+-3.4.2.jar!/META-INF/ktor-client-content-negot
+iation.kotlin_module Module was compiled with 
+an incompatible version of Kotlin. The binary 
+version of its metadata is 2.3.0, expected 
+version is 2.1.0.
+e: file:///C:/Users/HP/.gradle/caches/modules-
+2/files-2.1/io.ktor/ktor-client-core-jvm/3.4.2
+/e912eee56b92d64d0835a230e17c8ace4778827a/ktor
+-client-core-jvm-3.4.2.jar!/META-INF/ktor-clie
+nt-core.kotlin_module Module was compiled 
+with an incompatible version of Kotlin. The 
+binary version of its metadata is 2.3.0, 
+expected version is 2.1.0.
+e: file:///C:/Users/HP/.gradle/caches/modules-
+2/files-2.1/io.ktor/ktor-client-websockets-jvm
+/3.4.2/6961e4124df1952a15fcfb1c9948be5f8ac1e1b
+4/ktor-client-websockets-jvm-3.4.2.jar!/META-I
+NF/ktor-client-websockets.kotlin_module 
+Module was compiled with an incompatible 
+version of Kotlin. The binary version of its 
+metadata is 2.3.0, expected version is 2.1.0.
+e: file:///C:/Users/HP/.gradle/caches/modules-
+2/files-2.1/io.ktor/ktor-events-jvm/3.4.2/7eb4
+d07ac1fe5039e71bfc900cbeb41857af74b6/ktor-even
+ts-jvm-3.4.2.jar!/META-INF/ktor-events.kotlin_
+module Module was compiled with an 
+incompatible version of Kotlin. The binary 
+version of its metadata is 2.3.0, expected 
+version is 2.1.0.
+e: file:///C:/Users/HP/.gradle/caches/modules-
+2/files-2.1/io.ktor/ktor-http-cio-jvm/3.4.2/a0
+4ef5071e4d14ab81582d46a68e564bafd3709d/ktor-ht
+tp-cio-jvm-3.4.2.jar!/META-INF/ktor-http-cio.k
+otlin_module Module was compiled with an 
+incompatible version of Kotlin. The binary 
+version of its metadata is 2.3.0, expected 
+version is 2.1.0.
+e: file:///C:/Users/HP/.gradle/caches/modules-
+2/files-2.1/io.ktor/ktor-http-jvm/3.4.2/b1fe49
+ecf5550169ad4142646a365b18761ff38a/ktor-http-j
+vm-3.4.2.jar!/META-INF/ktor-http.kotlin_module
+ Module was compiled with an incompatible 
+version of Kotlin. The binary version of its 
+metadata is 2.3.0, expected version is 2.1.0.
+e: file:///C:/Users/HP/.gradle/caches/modules-
+2/files-2.1/io.ktor/ktor-io-jvm/3.4.2/49b4a4bf
+0f14a913d6fcc892aab08b06dcf22956/ktor-io-jvm-3
+.4.2.jar!/META-INF/ktor-io.kotlin_module 
+Module was compiled with an incompatible 
+version of Kotlin. The binary version of its 
+metadata is 2.3.0, expected version is 2.1.0.
+e: file:///C:/Users/HP/.gradle/caches/modules-
+2/files-2.1/io.ktor/ktor-network-jvm/3.4.2/c0d
+3bb96189e6a91d39e951324dd9753afccd078/ktor-net
+work-jvm-3.4.2.jar!/META-INF/ktor-network.kotl
+in_module Module was compiled with an 
+incompatible version of Kotlin. The binary 
+version of its metadata is 2.3.0, expected 
+version is 2.1.0.
+e: file:///C:/Users/HP/.gradle/caches/modules-
+2/files-2.1/io.ktor/ktor-serialization-jvm/3.4
+.2/6a6567d77f07f4123b24011b475f48693d29cae7/kt
+or-serialization-jvm-3.4.2.jar!/META-INF/ktor-
+serialization.kotlin_module Module was 
+compiled with an incompatible version of 
+Kotlin. The binary version of its metadata is 
+2.3.0, expected version is 2.1.0.
+e: file:///C:/Users/HP/.gradle/caches/modules-
+2/files-2.1/io.ktor/ktor-serialization-kotlinx
+-json-jvm/3.4.2/be158444d43ce8fb649e34695cfe7e
+cccd7d796b/ktor-serialization-kotlinx-json-jvm
+-3.4.2.jar!/META-INF/ktor-serialization-kotlin
+x-json.kotlin_module Module was compiled with 
+an incompatible version of Kotlin. The binary 
+version of its metadata is 2.3.0, expected 
+version is 2.1.0.
+e: file:///C:/Users/HP/.gradle/caches/modules-
+2/files-2.1/io.ktor/ktor-serialization-kotlinx
+-jvm/3.4.2/c2ca17e8c6abfc3106ae6a604dc20334f53
+d14da/ktor-serialization-kotlinx-jvm-3.4.2.jar
+!/META-INF/ktor-serialization-kotlinx.kotlin_m
+odule Module was compiled with an 
+incompatible version of Kotlin. The binary 
+version of its metadata is 2.3.0, expected 
+version is 2.1.0.
+e: file:///C:/Users/HP/.gradle/caches/modules-
+2/files-2.1/io.ktor/ktor-sse-jvm/3.4.2/d7cc2fc
+20d38a84b6abcd5830b4620951946039/ktor-sse-jvm-
+3.4.2.jar!/META-INF/ktor-sse.kotlin_module 
+Module was compiled with an incompatible 
+version of Kotlin. The binary version of its 
+metadata is 2.3.0, expected version is 2.1.0.
+e: file:///C:/Users/HP/.gradle/caches/modules-
+2/files-2.1/io.ktor/ktor-utils-jvm/3.4.2/77ab7
+9ce1ac89fed019fd9620267d66e737a86d/ktor-utils-
+jvm-3.4.2.jar!/META-INF/ktor-utils.kotlin_modu
+le Module was compiled with an incompatible 
+version of Kotlin. The binary version of its 
+metadata is 2.3.0, expected version is 2.1.0.
+e: file:///C:/Users/HP/.gradle/caches/modules-
+2/files-2.1/io.ktor/ktor-websocket-serializati
+on-jvm/3.4.2/476237156680e22a1a7e020e140d47778
+f6e1f35/ktor-websocket-serialization-jvm-3.4.2
+.jar!/META-INF/ktor-websocket-serialization.ko
+tlin_module Module was compiled with an 
+incompatible version of Kotlin. The binary 
+version of its metadata is 2.3.0, expected 
+version is 2.1.0.
+e: file:///C:/Users/HP/.gradle/caches/modules-
+2/files-2.1/io.ktor/ktor-websockets-jvm/3.4.2/
+79db2e3d652ec5b279b9266957ce44d819a2129f/ktor-
+websockets-jvm-3.4.2.jar!/META-INF/ktor-websoc
+kets.kotlin_module Module was compiled with 
+an incompatible version of Kotlin. The binary 
+version of its metadata is 2.3.0, expected 
+version is 2.1.0.
+e: file:///C:/Users/HP/.gradle/caches/modules-
+2/files-2.1/org.jetbrains.kotlin/kotlin-reflec
+t/2.3.20/3a78af768b3747778b9db000088ea1cbfb996
+942/kotlin-reflect-2.3.20.jar!/META-INF/descri
+ptors.jvm.kotlin_module Module was compiled 
+with an incompatible version of Kotlin. The 
+binary version of its metadata is 2.3.0, 
+expected version is 2.1.0.
+e: file:///C:/Users/HP/.gradle/caches/modules-
+2/files-2.1/org.jetbrains.kotlin/kotlin-reflec
+t/2.3.20/3a78af768b3747778b9db000088ea1cbfb996
+942/kotlin-reflect-2.3.20.jar!/META-INF/descri
+ptors.runtime.kotlin_module Module was 
+compiled with an incompatible version of 
+Kotlin. The binary version of its metadata is 
+2.3.0, expected version is 2.1.0.
+e: file:///C:/Users/HP/.gradle/caches/modules-
+2/files-2.1/org.jetbrains.kotlin/kotlin-reflec
+t/2.3.20/3a78af768b3747778b9db000088ea1cbfb996
+942/kotlin-reflect-2.3.20.jar!/META-INF/deseri
+alization.common.jvm.kotlin_module Module was 
+compiled with an incompatible version of 
+Kotlin. The binary version of its metadata is 
+2.3.0, expected version is 2.1.0.
+e: file:///C:/Users/HP/.gradle/caches/modules-
+2/files-2.1/org.jetbrains.kotlin/kotlin-reflec
+t/2.3.20/3a78af768b3747778b9db000088ea1cbfb996
+942/kotlin-reflect-2.3.20.jar!/META-INF/deseri
+alization.common.kotlin_module Module was 
+compiled with an incompatible version of 
+Kotlin. The binary version of its metadata is 
+2.3.0, expected version is 2.1.0.
+e: file:///C:/Users/HP/.gradle/caches/modules-
+2/files-2.1/org.jetbrains.kotlin/kotlin-reflec
+t/2.3.20/3a78af768b3747778b9db000088ea1cbfb996
+942/kotlin-reflect-2.3.20.jar!/META-INF/deseri
+alization.kotlin_module Module was compiled 
+with an incompatible version of Kotlin. The 
+binary version of its metadata is 2.3.0, 
+expected version is 2.1.0.
+e: file:///C:/Users/HP/.gradle/caches/modules-
+2/files-2.1/org.jetbrains.kotlin/kotlin-reflec
+t/2.3.20/3a78af768b3747778b9db000088ea1cbfb996
+942/kotlin-reflect-2.3.20.jar!/META-INF/kotlin
+-metadata-jvm.kotlin_module Module was 
+compiled with an incompatible version of 
+Kotlin. The binary version of its metadata is 
+2.3.0, expected version is 2.1.0.
+e: file:///C:/Users/HP/.gradle/caches/modules-
+2/files-2.1/org.jetbrains.kotlin/kotlin-reflec
+t/2.3.20/3a78af768b3747778b9db000088ea1cbfb996
+942/kotlin-reflect-2.3.20.jar!/META-INF/kotlin
+-metadata.kotlin_module Module was compiled 
+with an incompatible version of Kotlin. The 
+binary version of its metadata is 2.3.0, 
+expected version is 2.1.0.
+e: file:///C:/Users/HP/.gradle/caches/modules-
+2/files-2.1/org.jetbrains.kotlin/kotlin-reflec
+t/2.3.20/3a78af768b3747778b9db000088ea1cbfb996
+942/kotlin-reflect-2.3.20.jar!/META-INF/kotlin
+-reflection.kotlin_module Module was compiled 
+with an incompatible version of Kotlin. The 
+binary version of its metadata is 2.3.0, 
+expected version is 2.1.0.
+e: file:///C:/Users/HP/.gradle/caches/modules-
+2/files-2.1/org.jetbrains.kotlin/kotlin-reflec
+t/2.3.20/3a78af768b3747778b9db000088ea1cbfb996
+942/kotlin-reflect-2.3.20.jar!/META-INF/metada
+ta.jvm.kotlin_module Module was compiled with 
+an incompatible version of Kotlin. The binary 
+version of its metadata is 2.3.0, expected 
+version is 2.1.0.
+e: file:///C:/Users/HP/.gradle/caches/modules-
+2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib
+/2.3.20/ed866de74ad3d49086a27bbd75952cd1864794
+36/kotlin-stdlib-2.3.20.jar!/META-INF/kotlin-s
+tdlib-jdk7.kotlin_module Module was compiled 
+with an incompatible version of Kotlin. The 
+binary version of its metadata is 2.3.0, 
+expected version is 2.1.0.
+e: file:///C:/Users/HP/.gradle/caches/modules-
+2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib
+/2.3.20/ed866de74ad3d49086a27bbd75952cd1864794
+36/kotlin-stdlib-2.3.20.jar!/META-INF/kotlin-s
+tdlib-jdk8.kotlin_module Module was compiled 
+with an incompatible version of Kotlin. The 
+binary version of its metadata is 2.3.0, 
+expected version is 2.1.0.
+e: file:///C:/Users/HP/.gradle/caches/modules-
+2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib
+/2.3.20/ed866de74ad3d49086a27bbd75952cd1864794
+36/kotlin-stdlib-2.3.20.jar!/META-INF/kotlin-s
+tdlib.kotlin_module Module was compiled with 
+an incompatible version of Kotlin. The binary 
+version of its metadata is 2.3.0, expected 
+version is 2.1.0.
+e: file:///C:/Users/HP/.gradle/caches/modules-
+2/files-2.1/org.jetbrains.kotlinx/kotlinx-seri
+alization-core-jvm/1.10.0/9400c03c056953bbbf30
+e861e63735c90e9eb320/kotlinx-serialization-cor
+e-jvm-1.10.0.jar!/META-INF/kotlinx-serializati
+on-core.kotlin_module Module was compiled 
+with an incompatible version of Kotlin. The 
+binary version of its metadata is 2.3.0, 
+expected version is 2.1.0.
+e: file:///C:/Users/HP/.gradle/caches/modules-
+2/files-2.1/org.jetbrains.kotlinx/kotlinx-seri
+alization-json-io-jvm/1.10.0/50ca77d6d3986562a
+140275d6c8b07086af55f83/kotlinx-serialization-
+json-io-jvm-1.10.0.jar!/META-INF/kotlinx-seria
+lization-json-io.kotlin_module Module was 
+compiled with an incompatible version of 
+Kotlin. The binary version of its metadata is 
+2.3.0, expected version is 2.1.0.
+e: file:///C:/Users/HP/.gradle/caches/modules-
+2/files-2.1/org.jetbrains.kotlinx/kotlinx-seri
+alization-json-jvm/1.10.0/a74d7819e02bad98af4d
+6b56c4f45aa6d31ef4ad/kotlinx-serialization-jso
+n-jvm-1.10.0.jar!/META-INF/kotlinx-serializati
+on-json.kotlin_module Module was compiled 
+with an incompatible version of Kotlin. The 
+binary version of its metadata is 2.3.0, 
+expected version is 2.1.0.
+
+[Incubating] Problems report is available at: file:///E:/Harsh/VIT/SY/SEM%20IV/Hackathons/Pragyantra/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task 
+':app:compileDebugKotlin'.
+> A failure occurred while executing org.jetbr
+ains.kotlin.compilerRunner.GradleCompilerRunne
+rWithWorkers$GradleKotlinCompilerWorkAction
+   > Internal compiler error. See log for 
+more details
+
+* Try:
+> Run with --stacktrace option to get the 
+stack trace.
+> Run with --info or --debug option to get 
+more log output.
+> Run with --scan to get full insights.
+> Get more help at https://help.gradle.org.
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/8.13/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD FAILED in 1m 22s
+14 actionable tasks: 14 executed

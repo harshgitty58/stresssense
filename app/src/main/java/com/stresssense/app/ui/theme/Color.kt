@@ -13,6 +13,7 @@ val Surface3       = Color(0xFF212121)
 val BorderColor    = Color(0x12FFFFFF)
 
 // ── Brand Colors ──────────────────────────────────────────────────────────────
+val Gold           = Color(0xFFFFD700)
 val TealPrimary    = Color(0xFF00C2A8)
 val BluePrimary    = Color(0xFF2D8BF0)
 

@@ -122,8 +122,7 @@ class StressSenseViewModel : ViewModel() {
     private val _aiAnalysis = MutableStateFlow(AiAnalysisUiState())
     val aiAnalysis: StateFlow<AiAnalysisUiState> = _aiAnalysis.asStateFlow()
 
-    private val _dawaTrack = MutableStateFlow(DawaTrackUiState())
-    val dawaTrack: StateFlow<DawaTrackUiState> = _dawaTrack.asStateFlow()
+
 
     init {
         startLivePolling()
@@ -670,7 +669,7 @@ class StressSenseViewModel : ViewModel() {
         }
     }
 
-    // \u2500\u2500 /feedback: user says "this alert was wrong" \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+    // ──────────────────────── /feedback: user says "this alert was wrong" ────────────────────────────────────────────────────────
     fun sendFeedback(wasCorrect: Boolean, actualLevel: String? = null) {
         val inputs = _aiAnalysis.value.lastAnalysisInputs
         viewModelScope.launch {
@@ -684,54 +683,9 @@ class StressSenseViewModel : ViewModel() {
         }
     }
 
-    // \u2500\u2500 Dismiss ECG prompt dialog \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+    // ──────────────────────── Dismiss ECG prompt dialog ──────────────────────────────────────────────────────────────────────────
     fun dismissEcgPrompt() {
         _aiAnalysis.update { it.copy(showEcgPrompt = false) }
     }
 
-    // ── Prescription Flow ────────────────────────────────────────────────────────
-    fun generatePrescription(symptoms: String) {
-        val allMeds = _dawaTrack.value.medicines
-        // Mock matching logic: if symptom matched uses or therapeuticClass
-        val suggested = allMeds.filter { med ->
-            val query = symptoms.lowercase()
-            val uses = med.uses?.lowercase() ?: ""
-            val cat = med.therapeuticClass?.lowercase() ?: ""
-            val words = query.split(" ")
-            words.any { uses.contains(it) } || cat.contains("pain") || cat.contains("stress")
-        }.take(3) // Suggest up to 3 meds
-
-        val finalSuggested = if (suggested.isEmpty()) allMeds.take(2) else suggested // fallback
-
-        val template = PrescriptionTemplate(
-            symptoms = symptoms,
-            suggestedMedicines = finalSuggested,
-            status = PrescriptionStatus.NONE
-        )
-        _dawaTrack.value = _dawaTrack.value.copy(activePrescription = template)
-    }
-
-    fun approvePrescription() {
-        val current = _dawaTrack.value.activePrescription
-        if (current != null) {
-            _dawaTrack.value = _dawaTrack.value.copy(
-                activePrescription = current.copy(status = PrescriptionStatus.APPROVED)
-            )
-        }
-    }
-
-    fun findMatchingMedicines(symptoms: String): List<Medicine> {
-        val allMeds = _dawaTrack.value.medicines
-        return allMeds.filter { med ->
-            val query = symptoms.lowercase()
-            val uses = med.uses?.lowercase() ?: ""
-            val cat = med.therapeuticClass?.lowercase() ?: ""
-            val words = query.split(" ")
-            words.any { uses.contains(it) } || cat.contains("pain") || cat.contains("stress")
-        }.take(3)
-    }
-
-    fun clearPrescription() {
-        _dawaTrack.value = _dawaTrack.value.copy(activePrescription = null)
-    }
 }

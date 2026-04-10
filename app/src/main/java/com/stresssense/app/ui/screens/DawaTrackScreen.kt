@@ -18,7 +18,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.*
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,6 +35,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import com.stresssense.app.data.model.CheckUpAppointment
+import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
 import com.google.maps.android.compose.*
@@ -180,8 +183,12 @@ fun DawaTrackScreen(
                     ActionCard("Prescription", "📝", TealPrimary, Modifier.weight(1f)) {
                         showPrescriptionDialog = true
                     }
-                    ActionItem("Reminder", Icons.Default.Notifications, Gold) { showCheckupDialog = true }
-                    ActionItem("Add Real", Icons.Default.AddCircle, TealPrimary) { showAddPrescriptionModal = true }
+                    ActionCard("Reminder", "🔔", Gold, Modifier.weight(1f)) {
+                        showCheckupDialog = true
+                    }
+                    ActionCard("Add Real", "➕", TealPrimary, Modifier.weight(1f)) {
+                        showAddPrescriptionModal = true
+                    }
                 }
             }
 

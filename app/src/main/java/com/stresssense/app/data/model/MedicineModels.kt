@@ -30,6 +30,7 @@ data class Medicine(
     val shortComposition: String? = null
 )
 
+@Serializable
 data class MedicalUpdate(
     val title: String,
     val description: String,
@@ -37,11 +38,13 @@ data class MedicalUpdate(
     val category: String
 )
 
+@Serializable
 data class MedicineExpiry(
     val name: String,
     val expiryDate: String
 )
 
+@Serializable
 data class PrescriptionReminder(
     val id: Int = (0..1000).random(),
     val medicineName: String,
@@ -50,6 +53,7 @@ data class PrescriptionReminder(
     val doctorName: String? = null
 )
 
+@Serializable
 data class CheckUpReminder(
     val location: String,
     val dateTime: String,
