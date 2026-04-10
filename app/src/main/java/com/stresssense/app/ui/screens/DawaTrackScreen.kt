@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -65,11 +66,12 @@ fun DawaTrackScreen(
 ) {
     val context = LocalContext.current
     var searchQuery by remember { mutableStateOf("") }
+    var medicinePickerQuery by remember { mutableStateOf("") }
     var showChatbot by remember { mutableStateOf(false) }
-    var showPrescriptionDialog by remember { mutableStateOf(false) }
     var showExpiryDialog by remember { mutableStateOf(false) }
     var showCheckupDialog by remember { mutableStateOf(false) }
     var showAddPrescriptionModal by remember { mutableStateOf(false) }
+    var showMedicinePickerDialog by remember { mutableStateOf(false) }
 
     var selectedMedicineForSaving by remember { mutableStateOf<Medicine?>(null) }
 
@@ -177,7 +179,10 @@ fun DawaTrackScreen(
             item { 
                 MedicineExpiryCard(
                     savedMedicines = state.savedMedicines,
-                    onViewClick = { showExpiryDialog = true }
+                    onViewClick = { showExpiryDialog = true },
+                    onAddClick = {
+                        showMedicinePickerDialog = true
+                    }
                 )
             }
 
@@ -185,8 +190,7 @@ fun DawaTrackScreen(
             item {
                 PrescriptionReminderCard(
                     hasActivePrescription = state.activePrescription != null,
-                    onCreateClick = { showPrescriptionDialog = true },
-                    onViewClick = { showAddPrescriptionModal = true }
+                    onAddClick = { showAddPrescriptionModal = true }
                 )
             }
 
@@ -223,23 +227,41 @@ fun DawaTrackScreen(
         }
 
         // ── Prescription Dialog ──
-        if (showPrescriptionDialog) {
-            PrescriptionDialog(
-                template = state.activePrescription,
-                onDismiss = {
-                    showPrescriptionDialog = false
-                    onClearPrescription()
-                },
-                onGenerate = onGeneratePrescription
+        if (showAddPrescriptionModal) {
+            RealPrescriptionModal(
+                onDismiss = { showAddPrescriptionModal = false },
+                onSave = { prescription, medicines, imageUri ->
+                    onSavePrescription(context, prescription, medicines, imageUri)
+                    showAddPrescriptionModal = false
+                }
             )
         }
-        
-        // ── Expiry / Checkup Dialogs (Stubs) ──
         if (showExpiryDialog) {
             MedicineInventoryDialog(
                 savedMedicines = state.savedMedicines,
                 onDismiss = { showExpiryDialog = false },
-                onRemove = onRemoveMedicine
+                onRemove = onRemoveMedicine,
+                onAddClick = { 
+                    showExpiryDialog = false
+                    showMedicinePickerDialog = true
+                }
+            )
+        }
+
+        if (showMedicinePickerDialog) {
+            MedicinePickerDialog(
+                query = medicinePickerQuery,
+                isLoading = state.isLoading,
+                medicines = state.medicines,
+                onQueryChange = {
+                    medicinePickerQuery = it
+                    onSearch(it)
+                },
+                onDismiss = { showMedicinePickerDialog = false },
+                onSelectMedicine = { med ->
+                    selectedMedicineForSaving = med
+                    showMedicinePickerDialog = false
+                }
             )
         }
 
@@ -261,16 +283,6 @@ fun DawaTrackScreen(
                 onSave = { appt ->
                     onSaveCheckup(context, appt)
                     showCheckupDialog = false
-                }
-            )
-        }
-
-        if (showAddPrescriptionModal) {
-            RealPrescriptionModal(
-                onDismiss = { showAddPrescriptionModal = false },
-                onSave = { prescription, medicines, imageUri ->
-                    onSavePrescription(context, prescription, medicines, imageUri)
-                    showAddPrescriptionModal = false
                 }
             )
         }
@@ -471,12 +483,11 @@ fun Badge(text: String, bgColor: Color, textColor: Color) {
     }
 }
 
-}
-
 @Composable
 fun MedicineExpiryCard(
     savedMedicines: List<com.stresssense.app.data.model.SavedMedicine>,
-    onViewClick: () -> Unit
+    onViewClick: () -> Unit,
+    onAddClick: () -> Unit = {}
 ) {
     val expiringCount = savedMedicines.count { 
         val daysLeft = ((it.expiryDate - System.currentTimeMillis()) / (24 * 60 * 60 * 1000L)).toInt()
@@ -540,16 +551,32 @@ fun MedicineExpiryCard(
                 )
             }
 
-            Button(
-                onClick = onViewClick,
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(containerColor = BluePrimary.copy(alpha = 0.1f)),
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, BluePrimary)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(Icons.Default.Visibility, contentDescription = null, tint = BluePrimary, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("View My Inventory", color = BluePrimary, fontWeight = FontWeight.Bold)
+                Button(
+                    onClick = onAddClick,
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = TealPrimary.copy(alpha = 0.1f)),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, TealPrimary)
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null, tint = TealPrimary, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Add Medicine", color = TealPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
+                Button(
+                    onClick = onViewClick,
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = BluePrimary.copy(alpha = 0.1f)),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, BluePrimary)
+                ) {
+                    Icon(Icons.Default.Visibility, contentDescription = null, tint = BluePrimary, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("View", color = BluePrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
             }
         }
     }
@@ -558,8 +585,7 @@ fun MedicineExpiryCard(
 @Composable
 fun PrescriptionReminderCard(
     hasActivePrescription: Boolean,
-    onCreateClick: () -> Unit,
-    onViewClick: () -> Unit
+    onAddClick: () -> Unit
 ) {
     AppCard(modifier = Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -605,32 +631,16 @@ fun PrescriptionReminderCard(
                 )
             }
 
-            Row(
+            Button(
+                onClick = onAddClick,
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                colors = ButtonDefaults.buttonColors(containerColor = TealPrimary.copy(alpha = 0.1f)),
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, TealPrimary)
             ) {
-                Button(
-                    onClick = onCreateClick,
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors(containerColor = TealPrimary.copy(alpha = 0.1f)),
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, TealPrimary)
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = null, tint = TealPrimary, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Generate", color = TealPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                }
-                Button(
-                    onClick = onViewClick,
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors(containerColor = TealPrimary.copy(alpha = 0.1f)),
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, TealPrimary)
-                ) {
-                    Icon(Icons.Default.Visibility, contentDescription = null, tint = TealPrimary, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Add Real", color = TealPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                }
+                Icon(Icons.Default.Add, contentDescription = null, tint = TealPrimary, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Add Prescription", color = TealPrimary, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -695,11 +705,11 @@ fun CheckupReminderCard(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    checkup.doctorName,
+                                    checkup.doctorName ?: "Unknown",
                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
                                 )
                                 Text(
-                                    checkup.reason,
+                                    checkup.reason ?: "No reason provided",
                                     style = MaterialTheme.typography.labelSmall.copy(color = TextMuted)
                                 )
                             }
@@ -1092,6 +1102,110 @@ fun AddMedicineModal(
 }
 
 @Composable
+fun MedicinePickerDialog(
+    query: String,
+    isLoading: Boolean,
+    medicines: List<Medicine>,
+    onQueryChange: (String) -> Unit,
+    onDismiss: () -> Unit,
+    onSelectMedicine: (Medicine) -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Surface,
+        title = {
+            Text(
+                "Add Medicine",
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Search medicine") },
+                    placeholder = { Text("Type medicine name") },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = TealPrimary) },
+                    singleLine = true
+                )
+
+                when {
+                    isLoading -> {
+                        Box(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(color = TealPrimary)
+                        }
+                    }
+                    query.isBlank() -> {
+                        Text(
+                            "Start typing to search medicines.",
+                            color = TextMuted,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    medicines.isEmpty() -> {
+                        Text(
+                            "No medicines found.",
+                            color = TextMuted,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    else -> {
+                        LazyColumn(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.heightIn(max = 320.dp)
+                        ) {
+                            items(medicines.take(30)) { med ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(Surface2)
+                                        .clickable { onSelectMedicine(med) }
+                                        .padding(12.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            med.name ?: "Unknown",
+                                            style = MaterialTheme.typography.bodyMedium.copy(
+                                                color = TextPrimary,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        )
+                                        Text(
+                                            med.manufacturer ?: "",
+                                            style = MaterialTheme.typography.labelSmall.copy(color = TextMuted),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Icon(
+                                        Icons.Default.AddCircle,
+                                        contentDescription = null,
+                                        tint = TealPrimary
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Close", color = TealPrimary)
+            }
+        }
+    )
+}
+
+@Composable
 fun ReminderToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     Row(
         modifier = Modifier
@@ -1124,7 +1238,7 @@ fun ReminderToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -
                 checkedTrackColor = TealPrimary.copy(alpha = 0.3f),
                 uncheckedTrackColor = BorderColor.copy(alpha = 0.5f)
             ),
-            modifier = Modifier.scale(0.85f)
+            modifier = Modifier.graphicsLayer { scaleX = 0.85f; scaleY = 0.85f }
         )
     }
 }
@@ -1133,7 +1247,8 @@ fun ReminderToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -
 fun MedicineInventoryDialog(
     savedMedicines: List<com.stresssense.app.data.model.SavedMedicine>,
     onDismiss: () -> Unit,
-    onRemove: (com.stresssense.app.data.model.SavedMedicine) -> Unit
+    onRemove: (com.stresssense.app.data.model.SavedMedicine) -> Unit,
+    onAddClick: () -> Unit = {}
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1141,7 +1256,10 @@ fun MedicineInventoryDialog(
         title = { Text("My Medicine Inventory", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)) },
         text = {
             if (savedMedicines.isEmpty()) {
-                Text("No medicines saved yet. Add them from search results.", color = TextMuted)
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("No medicines saved yet.", color = TextMuted, fontWeight = FontWeight.SemiBold)
+                    Text("Add them from the search or using the button below.", color = TextMuted, fontSize = 12.sp)
+                }
             } else {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.heightIn(max = 400.dp)) {
                     items(savedMedicines) { savedMed ->
@@ -1152,6 +1270,17 @@ fun MedicineInventoryDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) { Text("Close", color = TealPrimary) }
+        },
+        dismissButton = {
+            Button(
+                onClick = onAddClick,
+                colors = ButtonDefaults.buttonColors(containerColor = TealPrimary),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Icon(Icons.Default.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Add Medicine", color = Color.White, fontWeight = FontWeight.SemiBold)
+            }
         }
     )
 }
@@ -1495,12 +1624,20 @@ fun CheckupModal(
                             
                             // 🗺️ Mini Map
                             Box(modifier = Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(12.dp)).border(1.dp, BorderColor, RoundedCornerShape(12.dp))) {
-                                GoogleMap(
-                                    modifier = Modifier.fillMaxSize(),
-                                    cameraPositionState = cameraPositionState,
-                                    uiSettings = MapUiSettings(zoomControlsEnabled = false, myLocationButtonEnabled = false)
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(Surface2)
+                                        .padding(12.dp),
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    selectedLatLng?.let { Marker(state = MarkerState(position = it)) }
+                                    val selectedText = selectedLatLng?.let {
+                                        "Selected location: ${it.latitude}, ${it.longitude}"
+                                    } ?: "Select a clinic from suggestions to attach location"
+                                    Text(
+                                        selectedText,
+                                        style = MaterialTheme.typography.bodySmall.copy(color = TextMuted)
+                                    )
                                 }
                             }
                         }
@@ -1607,7 +1744,7 @@ fun CheckupReminderRow(label: String, state: MutableState<com.stresssense.app.da
                     checkedTrackColor = TealPrimary.copy(alpha = 0.3f),
                     uncheckedTrackColor = BorderColor.copy(alpha = 0.5f)
                 ),
-                modifier = Modifier.scale(0.85f)
+                modifier = Modifier.graphicsLayer { scaleX = 0.85f; scaleY = 0.85f }
             )
         }
         if (state.value.enabled) {

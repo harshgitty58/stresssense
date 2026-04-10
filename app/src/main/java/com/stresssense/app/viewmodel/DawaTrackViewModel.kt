@@ -256,14 +256,29 @@ class DawaTrackViewModel : ViewModel() {
     private var placesClient: PlacesClient? = null
 
     fun initPlaces(context: Context) {
-        if (!Places.isInitialized()) {
-            val apiKey = context.getString(context.resources.getIdentifier("google_maps_key", "string", context.packageName))
-            if (apiKey != "YOUR_API_KEY_HERE") {
-                Places.initialize(context, apiKey)
-                placesClient = Places.createClient(context)
+        try {
+            val resId = context.resources.getIdentifier("google_maps_key", "string", context.packageName)
+            val apiKey = if (resId != 0) context.getString(resId).trim() else ""
+            val hasValidKey = apiKey.isNotBlank() &&
+                !apiKey.equals("YOUR_API_KEY_HERE", ignoreCase = true) &&
+                !apiKey.contains("YOUR_GOOGLE", ignoreCase = true)
+
+            if (!hasValidKey) {
+                Log.w("Places", "Google Maps key is missing/placeholder. Skipping Places init.")
+                placesClient = null
+                return
             }
-        } else if (placesClient == null) {
-            placesClient = Places.createClient(context)
+
+            val appContext = context.applicationContext
+            if (!Places.isInitialized()) {
+                Places.initialize(appContext, apiKey)
+            }
+            if (placesClient == null) {
+                placesClient = Places.createClient(appContext)
+            }
+        } catch (e: Exception) {
+            Log.e("Places", "Places initialization failed", e)
+            placesClient = null
         }
     }
 
