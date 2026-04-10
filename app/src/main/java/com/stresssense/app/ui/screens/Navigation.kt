@@ -44,6 +44,7 @@ import com.stresssense.app.ui.theme.TextMuted
 import com.stresssense.app.ui.theme.TextPrimary
 import com.stresssense.app.ui.theme.StressSenseTheme
 import com.stresssense.app.viewmodel.StressSenseViewModel
+import com.stresssense.app.viewmodel.DawaTrackViewModel
 
 private enum class NavDest(val icon: String, val label: String) {
     DASHBOARD("⬤", "Home"),
@@ -54,13 +55,16 @@ private enum class NavDest(val icon: String, val label: String) {
 }
 
 @Composable
-fun StressSenseApp(vm: StressSenseViewModel = viewModel()) {
+fun StressSenseApp(
+    vm: StressSenseViewModel = viewModel(),
+    dawaVm: DawaTrackViewModel = viewModel()
+) {
     var current by remember { mutableStateOf(NavDest.DASHBOARD) }
 
     val dashboard by vm.dashboard.collectAsStateWithLifecycle()
     val analytics by vm.analytics.collectAsStateWithLifecycle()
     val profile by vm.profile.collectAsStateWithLifecycle()
-    val dawaTrack by vm.dawaTrack.collectAsStateWithLifecycle()
+    val dawaTrack by dawaVm.dawaTrack.collectAsStateWithLifecycle()
     val insights by vm.insights.collectAsStateWithLifecycle()
     val aiAnalysis by vm.aiAnalysis.collectAsStateWithLifecycle()
     
@@ -107,9 +111,16 @@ fun StressSenseApp(vm: StressSenseViewModel = viewModel()) {
                     )
                     NavDest.DAWATRACK -> DawaTrackScreen(
                         state = dawaTrack,
-                        onSearch = vm::searchMedicines,
-                        onGeneratePrescription = vm::generatePrescription,
-                        onClearPrescription = vm::clearPrescription
+                        onSearch = dawaVm::searchMedicines,
+                        onGeneratePrescription = dawaVm::generatePrescription,
+                        onClearPrescription = dawaVm::clearPrescription,
+                        onSaveMedicine = { context, med -> dawaVm.saveMedicineWithReminders(context, med) },
+                        onRemoveMedicine = { med -> dawaVm.removeSavedMedicine(med) },
+                        onRefreshAlarms = { context -> dawaVm.refreshAlarms(context) },
+                        onSavePrescription = { context, p, meds, uri -> dawaVm.saveFullPrescription(context, p, meds, uri) },
+                        onInitPlaces = { context -> dawaVm.initPlaces(context) },
+                        onSearchPlaces = { query -> dawaVm.searchPlaces(query) },
+                        onSaveCheckup = { context, appt -> dawaVm.saveCheckup(context, appt) }
                     )
                     NavDest.ANALYTICS -> AnalyticsScreen(
                         state = analytics,
@@ -118,7 +129,7 @@ fun StressSenseApp(vm: StressSenseViewModel = viewModel()) {
                     )
                     NavDest.PROFILE -> ProfileScreen(
                         state = profile,
-                        onApprovePrescriptions = vm::approvePrescription
+                        onApprovePrescriptions = dawaVm::approvePrescription
                     )
                 }
             }

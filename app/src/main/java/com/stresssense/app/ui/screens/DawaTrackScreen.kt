@@ -28,6 +28,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
+import android.content.Context
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import com.stresssense.app.data.model.CheckUpAppointment
+import com.google.android.gms.maps.model.CameraPosition
+import com.google.android.gms.maps.model.LatLng
+import com.google.maps.android.compose.*
 import com.stresssense.app.data.model.MedicalUpdate
 import com.stresssense.app.data.model.Medicine
 import com.stresssense.app.ui.components.AppCard
@@ -43,13 +51,36 @@ fun DawaTrackScreen(
     state: DawaTrackUiState,
     onSearch: (String) -> Unit,
     onGeneratePrescription: (String) -> Unit,
-    onClearPrescription: () -> Unit
+    onClearPrescription: () -> Unit,
+    onSaveMedicine: (Context, com.stresssense.app.data.model.SavedMedicine) -> Unit,
+    onRemoveMedicine: (com.stresssense.app.data.model.SavedMedicine) -> Unit,
+    onRefreshAlarms: (Context) -> Unit,
+    onSavePrescription: (Context, com.stresssense.app.data.model.Prescription, List<com.stresssense.app.data.model.PrescriptionMedicineEntry>, Uri?) -> Unit,
+    onInitPlaces: (Context) -> Unit,
+    onSearchPlaces: (String) -> Unit,
+    onSaveCheckup: (Context, CheckUpAppointment) -> Unit
 ) {
+    val context = LocalContext.current
     var searchQuery by remember { mutableStateOf("") }
     var showChatbot by remember { mutableStateOf(false) }
     var showPrescriptionDialog by remember { mutableStateOf(false) }
     var showExpiryDialog by remember { mutableStateOf(false) }
     var showCheckupDialog by remember { mutableStateOf(false) }
+    var showAddPrescriptionModal by remember { mutableStateOf(false) }
+
+    var selectedMedicineForSaving by remember { mutableStateOf<Medicine?>(null) }
+
+    // Re-sync local alarms when Supabase data is loaded
+    LaunchedEffect(state.savedMedicines) {
+        if (state.savedMedicines.isNotEmpty()) {
+            onRefreshAlarms(context)
+        }
+    }
+
+    // Init Places
+    LaunchedEffect(Unit) {
+        onInitPlaces(context)
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
@@ -131,7 +162,10 @@ fun DawaTrackScreen(
                     }
                 } else {
                     items(state.medicines) { med ->
-                        ExpandableMedicineCard(med)
+                        ExpandableMedicineCard(
+                            med = med,
+                            onSaveClick = { selectedMedicineForSaving = it }
+                        )
                     }
                 }
             }
@@ -140,15 +174,14 @@ fun DawaTrackScreen(
             item { SectionHeader("Reminders & Actions") }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ActionCard("Expiry Tracker", "⌛", BluePrimary, Modifier.weight(1f)) {
+                    ActionCard("My Inventory", "⌛", BluePrimary, Modifier.weight(1f)) {
                         showExpiryDialog = true
                     }
                     ActionCard("Prescription", "📝", TealPrimary, Modifier.weight(1f)) {
                         showPrescriptionDialog = true
                     }
-                    ActionCard("Check-up", "🏥", StressLow, Modifier.weight(1f)) {
-                        showCheckupDialog = true
-                    }
+                    ActionItem("Reminder", Icons.Default.Notifications, Gold) { showCheckupDialog = true }
+                    ActionItem("Add Real", Icons.Default.AddCircle, TealPrimary) { showAddPrescriptionModal = true }
                 }
             }
 
@@ -208,19 +241,32 @@ fun DawaTrackScreen(
         
         // ── Expiry / Checkup Dialogs (Stubs) ──
         if (showExpiryDialog) {
-            AlertDialog(
-                onDismissRequest = { showExpiryDialog = false },
-                title = { Text("Expiry Tracker", style = MaterialTheme.typography.titleLarge) },
-                text = { Text("Scanner coming soon. Your camera will read the strips directly.") },
-                confirmButton = { TextButton(onClick = { showExpiryDialog = false }) { Text("OK", color = TealPrimary) } }
+            MedicineInventoryDialog(
+                savedMedicines = state.savedMedicines,
+                onDismiss = { showExpiryDialog = false },
+                onRemove = onRemoveMedicine
+            )
+        }
+
+        if (selectedMedicineForSaving != null) {
+            AddMedicineModal(
+                medicine = selectedMedicineForSaving!!,
+                onDismiss = { selectedMedicineForSaving = null },
+                onSave = { savedMed ->
+                    onSaveMedicine(context, savedMed)
+                    selectedMedicineForSaving = null
+                }
             )
         }
         if (showCheckupDialog) {
-            AlertDialog(
-                onDismissRequest = { showCheckupDialog = false },
-                title = { Text("Health Check-up", style = MaterialTheme.typography.titleLarge) },
-                text = { Text("Book a check-up with partnered labs through the next app update.") },
-                confirmButton = { TextButton(onClick = { showCheckupDialog = false }) { Text("OK", color = TealPrimary) } }
+            CheckupModal(
+                state = state,
+                onDismiss = { showCheckupDialog = false },
+                onSearchPlaces = onSearchPlaces,
+                onSave = { appt ->
+                    onSaveCheckup(context, appt)
+                    showCheckupDialog = false
+                }
             )
         }
     }
@@ -228,7 +274,10 @@ fun DawaTrackScreen(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ExpandableMedicineCard(med: Medicine) {
+fun ExpandableMedicineCard(
+    med: Medicine,
+    onSaveClick: (Medicine) -> Unit
+) {
     var expanded by remember { mutableStateOf(false) }
 
     AppCard(
@@ -328,6 +377,20 @@ fun ExpandableMedicineCard(med: Medicine) {
                     if (!med.chemicalClass.isNullOrEmpty()) {
                         InfoLabelValue("Chemical Class", med.chemicalClass)
                     }
+                }
+                
+                Spacer(Modifier.height(12.dp))
+
+                Button(
+                    onClick = { onSaveClick(med) },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = TealPrimary.copy(alpha = 0.1f)),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, TealPrimary)
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null, tint = TealPrimary, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Add to My Medicines", color = TealPrimary, fontWeight = FontWeight.Bold)
                 }
                 
                 Text(
@@ -660,3 +723,551 @@ val mockUpdates = listOf(
     MedicalUpdate("AI in Personalized Medicine", "Genomic AI models are now predicting drug efficacy with 92% accuracy.", "Oct 23", "Technology"),
     MedicalUpdate("Winter Wellness Boost", "New data shows Vitamin D supplementation significantly reduces winter flu severity.", "Oct 21", "Wellness")
 )
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AddMedicineModal(
+    medicine: Medicine,
+    onDismiss: () -> Unit,
+    onSave: (com.stresssense.app.data.model.SavedMedicine) -> Unit
+) {
+    var expiryDate by remember { mutableStateOf(System.currentTimeMillis() + 30L * 24 * 60 * 60 * 1000) } // Default 30 days
+    var remind15Days by remember { mutableStateOf(true) }
+    var remind7Days by remember { mutableStateOf(true) }
+    var remind1Day by remember { mutableStateOf(true) }
+    var remindSameDay by remember { mutableStateOf(true) }
+
+    val datePickerState = rememberDatePickerState(initialSelectedDateMillis = expiryDate)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Surface,
+        title = { Text("Save ${medicine.name}", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Text("Select Expiry Date", style = MaterialTheme.typography.labelSmall.copy(color = TextMuted))
+                DatePicker(
+                    state = datePickerState,
+                    modifier = Modifier.height(300.dp),
+                    showModeToggle = false,
+                    title = null,
+                    headline = null
+                )
+                
+                HorizontalDivider(color = BorderColor)
+                
+                Text("Reminder Preferences", style = MaterialTheme.typography.labelSmall.copy(color = TextMuted))
+                
+                ReminderToggle("15 Days Before", remind15Days) { remind15Days = it }
+                ReminderToggle("1 Week Before", remind7Days) { remind7Days = it }
+                ReminderToggle("1 Day Before", remind1Day) { remind1Day = it }
+                ReminderToggle("On Expiry Date", remindSameDay) { remindSameDay = it }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val saved = com.stresssense.app.data.model.SavedMedicine(
+                        medicineName = medicine.name ?: "Unknown",
+                        medicine = medicine,
+                        expiryDate = datePickerState.selectedDateMillis ?: expiryDate,
+                        remind15Days = remind15Days,
+                        remind7Days = remind7Days,
+                        remind1Day = remind1Day,
+                        remindSameDay = remindSameDay
+                    )
+                    onSave(saved)
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = TealPrimary)
+            ) {
+                Text("Save", color = Background)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel", color = TextMuted) }
+        }
+    )
+}
+
+@Composable
+fun ReminderToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyMedium)
+        Switch(
+            checked = checked, 
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(checkedThumbColor = TealPrimary, checkedTrackColor = TealPrimary.copy(alpha = 0.3f))
+        )
+    }
+}
+
+@Composable
+fun MedicineInventoryDialog(
+    savedMedicines: List<com.stresssense.app.data.model.SavedMedicine>,
+    onDismiss: () -> Unit,
+    onRemove: (com.stresssense.app.data.model.SavedMedicine) -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Surface,
+        title = { Text("My Medicine Inventory", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)) },
+        text = {
+            if (savedMedicines.isEmpty()) {
+                Text("No medicines saved yet. Add them from search results.", color = TextMuted)
+            } else {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.heightIn(max = 400.dp)) {
+                    items(savedMedicines) { savedMed ->
+                        InventoryItem(savedMed, onRemove)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Close", color = TealPrimary) }
+        }
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun RealPrescriptionModal(
+    onDismiss: () -> Unit,
+    onSave: (com.stresssense.app.data.model.Prescription, List<com.stresssense.app.data.model.PrescriptionMedicineEntry>, Uri?) -> Unit
+) {
+    var prescriptionName by remember { mutableStateOf("") }
+    var doctorName by remember { mutableStateOf("") }
+    var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
+    
+    val medicines = remember { mutableStateListOf(MedicineFormState()) }
+    
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        selectedImageUri = uri
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Background,
+        modifier = Modifier.fillMaxWidth().fillMaxHeight(0.9f),
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+        text = {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxSize()) {
+                item {
+                    Text("Add Prescription", style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold, color = TextPrimary))
+                }
+                
+                item {
+                    AppCard {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            OutlinedTextField(
+                                value = prescriptionName,
+                                onValueChange = { prescriptionName = it },
+                                label = { Text("Prescription Name") },
+                                modifier = Modifier.fillMaxWidth(),
+                                placeholder = { Text("e.g. Chronic Back Pain") }
+                            )
+                            OutlinedTextField(
+                                value = doctorName,
+                                onValueChange = { doctorName = it },
+                                label = { Text("Doctor's Name") },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            
+                            Spacer(Modifier.height(8.dp))
+                            
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Button(
+                                    onClick = { imagePicker.launch("image/*") },
+                                    colors = ButtonDefaults.buttonColors(containerColor = Surface2),
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Icon(Icons.Default.AddAPhoto, contentDescription = null, tint = TealPrimary)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Add Photo", color = TextPrimary)
+                                }
+                                
+                                selectedImageUri?.let {
+                                    Box(modifier = Modifier.size(60.dp).clip(RoundedCornerShape(8.dp)).border(1.dp, BorderColor, RoundedCornerShape(8.dp))) {
+                                        Text("🖼️", modifier = Modifier.align(Alignment.Center))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                
+                item { SectionHeader("Medicines") }
+                
+                items(medicines) { med ->
+                    MedicineFormEntry(
+                        state = med,
+                        onRemove = { if (medicines.size > 1) medicines.remove(med) }
+                    )
+                }
+                
+                item {
+                    TextButton(
+                        onClick = { medicines.add(MedicineFormState()) },
+                        colors = ButtonDefaults.textButtonColors(contentColor = TealPrimary)
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = null)
+                        Spacer(Modifier.width(4.dp))
+                        Text("Add Another Medicine")
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val p = com.stresssense.app.data.model.Prescription(
+                        name = prescriptionName,
+                        doctorName = doctorName
+                    )
+                    val entries = medicines.map { it.toEntry("") }
+                    onSave(p, entries, selectedImageUri)
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = TealPrimary),
+                enabled = prescriptionName.isNotBlank() && medicines.all { it.name.isNotBlank() }
+            ) {
+                Text("Save Prescription", color = Background)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel", color = TextMuted) }
+        }
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MedicineFormEntry(
+    state: MedicineFormState,
+    onRemove: () -> Unit
+) {
+    AppCard {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = state.name,
+                    onValueChange = { state.name = it },
+                    label = { Text("Medicine Name") },
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(onClick = onRemove) {
+                    Icon(Icons.Default.Delete, contentDescription = null, tint = StressHigh.copy(alpha = 0.6f))
+                }
+            }
+            
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FrequencyChip("Morning", state.morningEnabled) { state.morningEnabled = it }
+                FrequencyChip("Noon", state.noonEnabled) { state.noonEnabled = it }
+                FrequencyChip("Night", state.nightEnabled) { state.nightEnabled = it }
+            }
+            
+            if (state.morningEnabled) {
+                TimingRow("Morning", state.morningTime, state.morningPref, { state.morningTime = it }, { state.morningPref = it })
+            }
+            if (state.noonEnabled) {
+                TimingRow("Noon", state.noonTime, state.noonPref, { state.noonTime = it }, { state.noonPref = it })
+            }
+            if (state.nightEnabled) {
+                TimingRow("Night", state.nightTime, state.nightPref, { state.nightTime = it }, { state.nightPref = it })
+            }
+        }
+    }
+}
+
+@Composable
+fun FrequencyChip(label: String, selected: Boolean, onToggle: (Boolean) -> Unit) {
+    FilterChip(
+        selected = selected,
+        onClick = { onToggle(!selected) },
+        label = { Text(label) },
+        colors = FilterChipDefaults.filterChipColors(
+            selectedContainerColor = TealPrimary.copy(alpha = 0.2f),
+            selectedLabelColor = TealPrimary
+        )
+    )
+}
+
+@Composable
+fun TimingRow(
+    label: String,
+    time: String,
+    pref: String,
+    onTimeChange: (String) -> Unit,
+    onPrefChange: (String) -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth().padding(start = 8.dp).border(1.dp, BorderColor.copy(alpha = 0.5f), RoundedCornerShape(8.dp)).padding(8.dp)) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = TealPrimary)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(time, modifier = Modifier.clickable { /* Time Picker in future */ }, style = MaterialTheme.typography.bodyMedium)
+            
+            var expanded by remember { mutableStateOf(false) }
+            Box {
+                Text(
+                    text = if (pref.isBlank()) "Select Timing" else pref,
+                    modifier = Modifier.clickable { expanded = true }.padding(4.dp),
+                    color = if (pref.isBlank()) TextMuted else TextPrimary,
+                    style = MaterialTheme.typography.bodySmall
+                )
+                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                    listOf("Before Breakfast", "After Breakfast", "Before Lunch", "After Lunch", "Before Dinner", "After Dinner").forEach { option ->
+                        DropdownMenuItem(text = { Text(option) }, onClick = { onPrefChange(option); expanded = false })
+                    }
+                }
+            }
+        }
+    }
+}
+
+class MedicineFormState {
+    var name by mutableStateOf("")
+    var type by mutableStateOf("Tablet")
+    var morningEnabled by mutableStateOf(false)
+    var morningTime by mutableStateOf("08:00")
+    var morningPref by mutableStateOf("After Breakfast")
+    
+    var noonEnabled by mutableStateOf(false)
+    var noonTime by mutableStateOf("13:00")
+    var noonPref by mutableStateOf("After Lunch")
+    
+    var nightEnabled by mutableStateOf(false)
+    var nightTime by mutableStateOf("20:00")
+    var nightPref by mutableStateOf("After Dinner")
+    
+    fun toEntry(pId: String) = com.stresssense.app.data.model.PrescriptionMedicineEntry(
+        prescriptionId = pId,
+        medicineName = name,
+        medicineType = type,
+        morningEnabled = morningEnabled,
+        morningTime = morningTime,
+        morningPreference = morningPref,
+        noonEnabled = noonEnabled,
+        noonTime = noonTime,
+        noonPreference = noonPref,
+        nightEnabled = nightEnabled,
+        nightTime = nightTime,
+        nightPreference = nightPref
+    )
+}
+
+@Composable
+fun InventoryItem(
+    savedMed: com.stresssense.app.data.model.SavedMedicine,
+    onRemove: (com.stresssense.app.data.model.SavedMedicine) -> Unit
+) {
+    val daysLeft = ((savedMed.expiryDate - System.currentTimeMillis()) / (24 * 60 * 60 * 1000L)).toInt()
+    val statusColor = when {
+        daysLeft < 0 -> StressHigh
+        daysLeft < 30 -> StressMod
+        else -> StressLow
+    }
+
+    AppCard(modifier = Modifier.fillMaxWidth()) {
+        Row(horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(savedMed.medicineName, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                Text(
+                    text = if (daysLeft < 0) "EXPIRED" else "$daysLeft days left",
+                    color = statusColor,
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
+                )
+            }
+            IconButton(onClick = { onRemove(savedMed) }) {
+                Icon(Icons.Default.Delete, contentDescription = null, tint = StressHigh.copy(alpha = 0.6f))
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CheckupModal(
+    state: DawaTrackUiState,
+    onDismiss: () -> Unit,
+    onSearchPlaces: (String) -> Unit,
+    onSave: (CheckUpAppointment) -> Unit
+) {
+    var doctorName by remember { mutableStateOf("") }
+    var locationName by remember { mutableStateOf("") }
+    var reason by remember { mutableStateOf("") }
+    var appointmentDate by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    
+    var showPlacesDropdown by remember { mutableStateOf(false) }
+    var selectedLatLng by remember { mutableStateOf<LatLng?>(null) }
+    
+    val r15 = remember { mutableStateOf(com.stresssense.app.data.model.ReminderPref()) }
+    val r7 = remember { mutableStateOf(com.stresssense.app.data.model.ReminderPref()) }
+    val r1 = remember { mutableStateOf(com.stresssense.app.data.model.ReminderPref()) }
+    val r0 = remember { mutableStateOf(com.stresssense.app.data.model.ReminderPref(enabled = true, time = "09:00")) }
+
+    val cameraPositionState = rememberCameraPositionState {
+        position = CameraPosition.fromLatLngZoom(LatLng(20.5937, 78.9629), 5f)
+    }
+
+    // Effect to update map when a place is selected (mocked for demo)
+    LaunchedEffect(selectedLatLng) {
+        selectedLatLng?.let {
+            cameraPositionState.animate(CameraUpdateFactory.newLatLngZoom(it, 15f))
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.fillMaxWidth().fillMaxHeight(0.95f),
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+        containerColor = Background,
+        text = {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                item {
+                    Text("Schedule Check-up", style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold, color = TextPrimary))
+                }
+                
+                // 📍 Location Search & Map
+                item {
+                    AppCard {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Box {
+                                OutlinedTextField(
+                                    value = locationName,
+                                    onValueChange = { 
+                                        locationName = it
+                                        onSearchPlaces(it)
+                                        showPlacesDropdown = true
+                                    },
+                                    label = { Text("Clinic / Hospital Location") },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    leadingIcon = { Icon(Icons.Default.LocationOn, contentDescription = null, tint = TealPrimary) }
+                                )
+                                
+                                if (showPlacesDropdown && state.placeSuggestions.isNotEmpty()) {
+                                    Card(
+                                        modifier = Modifier.fillMaxWidth().padding(top = 64.dp).heightIn(max = 200.dp),
+                                        elevation = CardDefaults.cardElevation(8.dp),
+                                        colors = CardDefaults.cardColors(containerColor = Surface2)
+                                    ) {
+                                        LazyColumn {
+                                            items(state.placeSuggestions) { suggestion ->
+                                                Text(
+                                                    text = suggestion.getFullText(null).toString(),
+                                                    modifier = Modifier.fillMaxWidth().clickable {
+                                                        locationName = suggestion.getPrimaryText(null).toString()
+                                                        showPlacesDropdown = false
+                                                        // In a real app we would fetch details to get Lat/Lng
+                                                        selectedLatLng = LatLng(19.0760 + (0.01 * suggestion.hashCode() % 10), 72.8777 + (0.01 * suggestion.hashCode() % 10)) 
+                                                    }.padding(12.dp),
+                                                    style = MaterialTheme.typography.bodyMedium
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            
+                            // 🗺️ Mini Map
+                            Box(modifier = Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(12.dp)).border(1.dp, BorderColor, RoundedCornerShape(12.dp))) {
+                                GoogleMap(
+                                    modifier = Modifier.fillMaxSize(),
+                                    cameraPositionState = cameraPositionState,
+                                    uiSettings = MapUiSettings(zoomControlsEnabled = false, myLocationButtonEnabled = false)
+                                ) {
+                                    selectedLatLng?.let { Marker(state = MarkerState(position = it)) }
+                                }
+                            }
+                        }
+                    }
+                }
+                
+                // 👨‍⚕️ Details
+                item {
+                    AppCard {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            OutlinedTextField(
+                                value = doctorName,
+                                onValueChange = { doctorName = it },
+                                label = { Text("Doctor's Name") },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            OutlinedTextField(
+                                value = reason,
+                                onValueChange = { reason = it },
+                                label = { Text("Reason for Visit") },
+                                modifier = Modifier.fillMaxWidth(),
+                                placeholder = { Text("e.g. Routine consultation") }
+                            )
+                        }
+                    }
+                }
+                
+                // 🔔 Intelligent Reminders
+                item { SectionHeader("Dynamic Reminders") }
+                item {
+                    AppCard {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            CheckupReminderRow("15 Days Before", r15)
+                            CheckupReminderRow("1 Week Before", r7)
+                            CheckupReminderRow("1 Day Before", r1)
+                            CheckupReminderRow("Day of Appointment", r0)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    onSave(CheckUpAppointment(
+                        locationName = locationName,
+                        doctorName = doctorName,
+                        reason = reason,
+                        appointmentDate = appointmentDate,
+                        latitude = selectedLatLng?.latitude,
+                        longitude = selectedLatLng?.longitude,
+                        remind15Days = r15.value,
+                        remind7Days = r7.value,
+                        remind1Day = r1.value,
+                        remindSameDay = r0.value
+                    ))
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = TealPrimary),
+                enabled = locationName.isNotEmpty() && doctorName.isNotEmpty()
+            ) {
+                Text("Save Reminder", color = Background)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel", color = TextMuted) }
+        }
+    )
+}
+
+@Composable
+fun CheckupReminderRow(label: String, state: MutableState<com.stresssense.app.data.model.ReminderPref>) {
+    Column {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(label, style = MaterialTheme.typography.bodyMedium)
+            Switch(
+                checked = state.value.enabled,
+                onCheckedChange = { state.value = state.value.copy(enabled = it) },
+                colors = SwitchDefaults.colors(checkedThumbColor = TealPrimary)
+            )
+        }
+        if (state.value.enabled) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 8.dp)) {
+                Icon(Icons.Default.Schedule, contentDescription = null, modifier = Modifier.size(16.dp), tint = TextMuted)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = state.value.time,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.clickable { /* Time Picker in future */ }
+                )
+            }
+        }
+        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = BorderColor.copy(alpha = 0.5f))
+    }
+}

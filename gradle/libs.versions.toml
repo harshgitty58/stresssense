@@ -1,13 +1,16 @@
 # gradle/libs.versions.toml
 [versions]
-agp             = "8.13.2"
-kotlin          = "2.3.20"
+agp             = "8.8.0"
+kotlin          = "2.1.0"
 coreKtx         = "1.18.0"
 activityCompose = "1.13.0"
 composeBom      = "2026.03.01"
 lifecycle       = "2.10.0"
 supabase        = "3.5.0"
 ktor            = "3.4.2"
+googleMaps      = "6.4.2"
+googlePlaces    = "4.1.0"
+mapsCompose     = "6.4.1"
 
 [libraries]
 androidx-core-ktx                    = { group = "androidx.core",              name = "core-ktx",                     version.ref = "coreKtx"         }
@@ -32,6 +35,10 @@ supabase-realtime   = { group = "io.github.jan-tennert.supabase", name = "realti
 ktor-client-android             = { group = "io.ktor", name = "ktor-client-android",              version.ref = "ktor" }
 ktor-client-content-negotiation = { group = "io.ktor", name = "ktor-client-content-negotiation",  version.ref = "ktor" }
 ktor-serialization-json         = { group = "io.ktor", name = "ktor-serialization-kotlinx-json",  version.ref = "ktor" }
+google-places                   = { group = "com.google.android.libraries.places", name = "places", version.ref = "googlePlaces" }
+google-maps-compose             = { group = "com.google.maps.android", name = "maps-compose", version.ref = "mapsCompose" }
+google-maps-compose-utils       = { group = "com.google.maps.android", name = "maps-compose-utils", version.ref = "mapsCompose" }
+google-maps-compose-widgets     = { group = "com.google.maps.android", name = "maps-compose-widgets", version.ref = "mapsCompose" }
 
 [plugins]
 android-application = { id = "com.android.application",             version.ref = "agp"    }

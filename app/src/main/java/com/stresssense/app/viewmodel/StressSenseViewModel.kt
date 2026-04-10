@@ -69,21 +69,6 @@ data class ProfileUiState(
     val lastSynced : String            = "Just now",
 )
 
-enum class PrescriptionStatus { NONE, PENDING_DOCTOR, APPROVED }
-
-data class PrescriptionTemplate(
-    val symptoms: String = "",
-    val suggestedMedicines: List<Medicine> = emptyList(),
-    val status: PrescriptionStatus = PrescriptionStatus.NONE
-)
-
-data class DawaTrackUiState(
-    val medicines: List<Medicine> = emptyList(),
-    val reminders: List<PrescriptionReminder> = emptyList(),
-    val isLoading: Boolean = false,
-    val error: String? = null,
-    val activePrescription: PrescriptionTemplate? = null
-)
 
 // ── AI Analysis state (from backend) ─────────────────────────────────────────
 data class AiAnalysisUiState(
@@ -115,8 +100,6 @@ class StressSenseViewModel : ViewModel() {
     private val _profile    = MutableStateFlow(ProfileUiState())
     val profile: StateFlow<ProfileUiState>     = _profile.asStateFlow()
 
-    private val _dawaTrack = MutableStateFlow(DawaTrackUiState())
-    val dawaTrack: StateFlow<DawaTrackUiState> = _dawaTrack.asStateFlow()
 
     private val _aiAnalysis = MutableStateFlow(AiAnalysisUiState())
     val aiAnalysis: StateFlow<AiAnalysisUiState> = _aiAnalysis.asStateFlow()
@@ -250,44 +233,6 @@ class StressSenseViewModel : ViewModel() {
         """.trimIndent()
     }
 
-    fun searchMedicines(query: String) {
-        viewModelScope.launch {
-            if (query.isBlank()) {
-                _dawaTrack.update { it.copy(medicines = emptyList(), isLoading = false, error = null) }
-                return@launch
-            }
-            
-            _dawaTrack.update { it.copy(isLoading = true, error = null) }
-            try {
-                val results = supabase.from("new_medicine_dataset")
-                    .select {
-                        filter {
-                            or {
-                                ilike("name", "%$query%")
-                                ilike("short_composition", "%$query%")
-                            }
-                        }
-                    }.decodeList<Medicine>()
-                
-                val lowerQuery = query.lowercase().trim()
-                val sortedResults = results.sortedWith(compareBy<Medicine> { med ->
-                    val name = med.name?.lowercase() ?: ""
-                    val comp = med.shortComposition?.lowercase() ?: ""
-                    when {
-                        name == lowerQuery -> 0
-                        name.startsWith(lowerQuery) -> 1
-                        comp.contains(lowerQuery) -> 2
-                        else -> 3
-                    }
-                }.thenBy { it.name })
-
-                _dawaTrack.update { it.copy(medicines = sortedResults, isLoading = false) }
-            } catch (e: Exception) {
-                Log.e("SupabaseSearch", "Error fetching medicines", e)
-                _dawaTrack.update { it.copy(isLoading = false, medicines = emptyList(), error = e.message) }
-            }
-        }
-    }
 
     fun selectAnalyticsFilter(filter: AnalyticsFilter) {
         _analytics.update { it.copy(selectedFilter = filter) }
@@ -366,38 +311,4 @@ class StressSenseViewModel : ViewModel() {
         _aiAnalysis.update { it.copy(showEcgPrompt = false) }
     }
 
-    // ── Prescription Flow ────────────────────────────────────────────────────────
-    fun generatePrescription(symptoms: String) {
-        val allMeds = _dawaTrack.value.medicines
-        // Mock matching logic: if symptom matched uses or therapeuticClass
-        val suggested = allMeds.filter { med ->
-            val query = symptoms.lowercase()
-            val uses = med.uses?.lowercase() ?: ""
-            val cat = med.therapeuticClass?.lowercase() ?: ""
-            val words = query.split(" ")
-            words.any { uses.contains(it) } || cat.contains("pain") || cat.contains("stress")
-        }.take(3) // Suggest up to 3 meds
-
-        val finalSuggested = if (suggested.isEmpty()) allMeds.take(2) else suggested // fallback
-
-        val template = PrescriptionTemplate(
-            symptoms = symptoms,
-            suggestedMedicines = finalSuggested,
-            status = PrescriptionStatus.PENDING_DOCTOR
-        )
-        _dawaTrack.value = _dawaTrack.value.copy(activePrescription = template)
-    }
-
-    fun approvePrescription() {
-        val current = _dawaTrack.value.activePrescription
-        if (current != null) {
-            _dawaTrack.value = _dawaTrack.value.copy(
-                activePrescription = current.copy(status = PrescriptionStatus.APPROVED)
-            )
-        }
-    }
-
-    fun clearPrescription() {
-        _dawaTrack.value = _dawaTrack.value.copy(activePrescription = null)
-    }
 }
