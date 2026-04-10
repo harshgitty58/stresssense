@@ -11,6 +11,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Smartphone
+import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.TrendingDown
+import androidx.compose.material.icons.filled.Air
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -347,9 +352,17 @@ private fun InsightItem(insight: AiInsight) {
                 .background(accentColor.copy(alpha = 0.12f)),
             contentAlignment = Alignment.Center,
         ) {
-            Text(
-                text  = insight.icon,
-                style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp),
+            androidx.compose.material3.Icon(
+                imageVector = when(insight.icon) {
+                    "smartphone" -> androidx.compose.material.icons.Icons.Default.Smartphone
+                    "bedtime" -> androidx.compose.material.icons.Icons.Default.Bedtime
+                    "favorite" -> androidx.compose.material.icons.Icons.Default.Favorite
+                    "trending_down" -> androidx.compose.material.icons.Icons.Default.TrendingDown
+                    else -> androidx.compose.material.icons.Icons.Default.Air
+                },
+                contentDescription = null,
+                tint = accentColor,
+                modifier = Modifier.size(24.dp)
             )
         }
 

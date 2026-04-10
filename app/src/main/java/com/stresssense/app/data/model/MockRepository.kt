@@ -47,19 +47,19 @@ object MockRepository {
     )
 
     val insights = listOf(
-        AiInsight(1, "📱", "Late phone usage detected",
+        AiInsight(1, "smartphone", "Late phone usage detected",
             "Screen activity past 1 AM raises cortisol and delays REM sleep by up to 45 min.",
             StressLevel.HIGH),
-        AiInsight(2, "💤", "Irregular sleep pattern",
+        AiInsight(2, "bedtime", "Irregular sleep pattern",
             "Your sleep window has shifted 2+ hours over the last 5 days, disrupting circadian rhythm.",
             StressLevel.HIGH),
-        AiInsight(3, "❤️", "Elevated resting heart rate",
+        AiInsight(3, "favorite", "Elevated resting heart rate",
             "Your HR was 98 bpm at rest. Normal range is 60–80 bpm. Possible sympathetic overactivation.",
             StressLevel.MODERATE),
-        AiInsight(4, "📉", "HRV below baseline",
+        AiInsight(4, "trending_down", "HRV below baseline",
             "HRV of 28 ms is 38% below your 7-day average (45 ms), indicating reduced recovery.",
             StressLevel.MODERATE),
-        AiInsight(5, "🌬️", "Breathing irregularity",
+        AiInsight(5, "air", "Breathing irregularity",
             "SpO₂ dipped to 94% during the 2–4 AM window. Consider a sleep position check.",
             StressLevel.LOW),
     )

@@ -33,12 +33,12 @@ data class StressExercise(
     val category: String
 )
 
-val mockExercises = listOf(
-    StressExercise("4-7-8 Breathing", "5 min", "🫁", "Breathing"),
-    StressExercise("Body Scan", "10 min", "🧘", "Meditation"),
-    StressExercise("Quick Walk", "15 min", "🚶", "Physical"),
-    StressExercise("Power Nap", "20 min", "😴", "Rest")
-)
+    val mockExercises = listOf(
+        StressExercise("4-7-8 Breathing", "5 min", "air", "Breathing"),
+        StressExercise("Body Scan", "10 min", "self_improvement", "Meditation"),
+        StressExercise("Quick Walk", "15 min", "directions_walk", "Physical"),
+        StressExercise("Power Nap", "20 min", "bedtime", "Rest")
+    )
 
 data class AnalyticsFilter(val label: String)
 val analyticsFilters = listOf(
@@ -127,35 +127,36 @@ class StressSenseViewModel : ViewModel() {
         refreshRecoveryScore()
     }
 
-    // ── Poll Supabase every 1 second for the latest sensor reading ─────────────
+    // ── Poll Supabase every 3 seconds for the latest stress_log ─────────────
     private fun startLivePolling() {
         viewModelScope.launch {
             while (true) {
                 try {
                     val reading = supabase
-                        .from("sensor_readings")
+                        .from("stress_logs")
                         .select {
-                            order("timestamp", Order.DESCENDING)
+                            order("created_at", Order.DESCENDING)
                             limit(1)
                         }
-                        .decodeSingle<SensorReading>()
+                        .decodeSingle<StressLog>()
                     updateVitals(reading)
                 } catch (e: Exception) {
                     Log.e("SensorPoll", "Failed to fetch latest reading", e)
                 }
-                delay(1_000L) // poll every 1 second
+                delay(3_000L) // poll every 3 seconds
             }
         }
     }
 
-    private fun updateVitals(reading: SensorReading) {
+    private fun updateVitals(reading: StressLog) {
         _dashboard.update { state ->
+            val heartRate = reading.heart_rate?.toInt() ?: 75
             val newStressLevel = when {
-                reading.heartRate > 100 -> StressLevel.HIGH
-                reading.heartRate > 80  -> StressLevel.MODERATE
-                else                   -> StressLevel.LOW
+                heartRate > 100 -> StressLevel.HIGH
+                heartRate > 80  -> StressLevel.MODERATE
+                else            -> StressLevel.LOW
             }
-            val newStressScore = (reading.heartRate - 40).coerceIn(0, 100)
+            val newStressScore = (learningScore(reading)).coerceIn(0, 100)
             val newHrv = when (newStressLevel) {
                 StressLevel.HIGH     -> "Low"
                 StressLevel.MODERATE -> "Moderate"
@@ -163,21 +164,23 @@ class StressSenseViewModel : ViewModel() {
             }
 
             val updatedVitals = state.vitals.copy(
-                heartRate   = reading.heartRate,
-                spo2        = reading.spo2,
-                temperature = reading.temperature,
+                heartRate   = heartRate,
+                spo2        = reading.spo2?.toInt() ?: 98,
+                temperature = 36.5, // Not in stressLog table, use default
                 stressLevel = newStressLevel,
                 stressScore = newStressScore,
                 hrv         = newHrv,
+                screenTime  = reading.screen_time?.toFloat() ?: 0f,
+                sleepHours  = reading.sleep_hours?.toFloat() ?: 0f,
             )
 
             // Rolling trend: keep last 8 points
             val hourLabel = try {
-                val instant = if (reading.timestamp != null)
-                    Instant.parse(reading.timestamp)
+                val instant = if (reading.created_at != null)
+                    Instant.parse(reading.created_at)
                 else
                     Instant.now()
-                DateTimeFormatter.ofPattern("h:mma")
+                DateTimeFormatter.ofPattern("HH:mm:ss")
                     .withZone(ZoneId.systemDefault())
                     .format(instant)
             } catch (e: Exception) { "Now" }
@@ -193,23 +196,35 @@ class StressSenseViewModel : ViewModel() {
         }
     }
 
+    private fun learningScore(reading: StressLog): Int {
+        if (reading.stress_score != null) return reading.stress_score.toInt()
+        val hr = reading.heart_rate?.toInt() ?: 75
+        return (hr - 40).coerceIn(0, 100)
+    }
+
     private fun calculateRecoveryScore(vitals: VitalsSnapshot, breaks: Int): Int {
-        var score = 40 // Base level
+        var score: Float = 40f // Base level
         
-        // Gamification Logic:
-        // 1. Good sleep -> +10 (threshold > 7h)
-        if (vitals.sleepHours >= 7f) score += 10
+        // Gamification Logic Dynamic based on real factors:
+        // 1. Sleep tracking (Max +30)
+        // Optimal is 8h, cap at 9h
+        val sleepBonus = (vitals.sleepHours / 8f) * 20f
+        val sleepThresholdBonus = if (vitals.sleepHours >= 7f) 10f else 0f
+        score += (sleepBonus + sleepThresholdBonus).coerceAtMost(30f)
         
-        // 2. Less screen time -> +5 (threshold < 4h)
-        if (vitals.screenTime <= 4f) score += 5
+        // 2. Screen time tracking (Max +20)
+        // 0 hours is +20, penalize as it goes up (0 points if > 8 hours)
+        val screenPenalty = (vitals.screenTime / 6f) * 15f
+        val screenBonus = (20f - screenPenalty).coerceIn(0f, 20f)
+        score += screenBonus
         
-        // 3. Break taken -> +8 per break (max 3 breaks counted for score)
-        score += (breaks * 8).coerceAtMost(24)
+        // 3. Breaks taken (Max +24)
+        score += (breaks * 8f).coerceAtMost(24f)
         
-        // 4. Low Stress bonus -> +20
-        if (vitals.stressLevel == StressLevel.LOW) score += 21
+        // 4. Low Stress state bonus -> +20
+        if (vitals.stressLevel == StressLevel.LOW) score += 20f
         
-        return score.coerceIn(0, 100)
+        return score.toInt().coerceIn(0, 100)
     }
 
     fun takeBreak() {

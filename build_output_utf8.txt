@@ -1,0 +1,132 @@
+﻿> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:checkDebugAarMetadata UP-TO-DATE
+> Task :app:processDebugNavigationResources UP-TO-DATE
+> Task :app:compileDebugNavigationResources UP-TO-DATE
+> Task :app:generateDebugResValues UP-TO-DATE
+> Task :app:mapDebugSourceSetPaths UP-TO-DATE
+> Task :app:generateDebugResources UP-TO-DATE
+> Task :app:mergeDebugResources UP-TO-DATE
+> Task :app:packageDebugResources UP-TO-DATE
+> Task :app:parseDebugLocalResources UP-TO-DATE
+> Task :app:createDebugCompatibleScreenManifests UP-TO-DATE
+> Task :app:extractDeepLinksDebug UP-TO-DATE
+> Task :app:processDebugMainManifest UP-TO-DATE
+> Task :app:processDebugManifest UP-TO-DATE
+> Task :app:processDebugManifestForPackage UP-TO-DATE
+> Task :app:processDebugResources UP-TO-DATE
+> Task :app:javaPreCompileDebug UP-TO-DATE
+> Task :app:mergeDebugShaders UP-TO-DATE
+> Task :app:compileDebugShaders NO-SOURCE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets UP-TO-DATE
+> Task :app:compressDebugAssets UP-TO-DATE
+> Task :app:checkDebugDuplicateClasses UP-TO-DATE
+> Task :app:desugarDebugFileDependencies UP-TO-DATE
+> Task :app:mergeExtDexDebug UP-TO-DATE
+> Task :app:mergeLibDexDebug UP-TO-DATE
+> Task :app:mergeDebugJniLibFolders UP-TO-DATE
+> Task :app:mergeDebugNativeLibs UP-TO-DATE
+> Task :app:stripDebugDebugSymbols UP-TO-DATE
+> Task :app:validateSigningDebug UP-TO-DATE
+> Task :app:writeDebugAppMetadata UP-TO-DATE
+> Task :app:writeDebugSigningConfigVersions UP-TO-DATE
+
+> Task :app:compileDebugKotlin
+./gradlew : e: file:///E:/Harsh/VIT/SY/SEM%20I
+V/Hackathons/Pragyantra/app/src/main/java/com/
+stresssense/app/ui/screens/AnalyticsScreen.kt:
+352:83 Unresolved reference 'Smartphone'.
+At line:1 char:1
++ ./gradlew assembleDebug > build_output.txt 
+2>&1
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~
+    + CategoryInfo          : NotSpecified: ( 
+   e: file:///E:/H...e 'Smartphone'.:String)  
+   [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandEr 
+   ror
+ 
+e: file:///E:/Harsh/VIT/SY/SEM%20IV/Hackathons
+/Pragyantra/app/src/main/java/com/stresssense/
+app/ui/screens/AnalyticsScreen.kt:353:80 
+Unresolved reference 'Bedtime'.
+e: file:///E:/Harsh/VIT/SY/SEM%20IV/Hackathons
+/Pragyantra/app/src/main/java/com/stresssense/
+app/ui/screens/AnalyticsScreen.kt:354:81 
+Unresolved reference 'Favorite'.
+e: file:///E:/Harsh/VIT/SY/SEM%20IV/Hackathons
+/Pragyantra/app/src/main/java/com/stresssense/
+app/ui/screens/AnalyticsScreen.kt:355:86 
+Unresolved reference 'TrendingDown'.
+e: file:///E:/Harsh/VIT/SY/SEM%20IV/Hackathons
+/Pragyantra/app/src/main/java/com/stresssense/
+app/ui/screens/AnalyticsScreen.kt:356:75 
+Unresolved reference 'Air'.
+e: file:///E:/Harsh/VIT/SY/SEM%20IV/Hackathons
+/Pragyantra/app/src/main/java/com/stresssense/
+app/ui/screens/DashboardScreen.kt:53:72 
+Unresolved reference 'Warning'.
+e: file:///E:/Harsh/VIT/SY/SEM%20IV/Hackathons
+/Pragyantra/app/src/main/java/com/stresssense/
+app/ui/screens/DashboardScreen.kt:284:89 
+Unresolved reference 'SelfImprovement'.
+e: file:///E:/Harsh/VIT/SY/SEM%20IV/Hackathons
+/Pragyantra/app/src/main/java/com/stresssense/
+app/ui/screens/DashboardScreen.kt:285:88 
+Unresolved reference 'DirectionsWalk'.
+e: file:///E:/Harsh/VIT/SY/SEM%20IV/Hackathons
+/Pragyantra/app/src/main/java/com/stresssense/
+app/ui/screens/DashboardScreen.kt:286:80 
+Unresolved reference 'Bedtime'.
+e: file:///E:/Harsh/VIT/SY/SEM%20IV/Hackathons
+/Pragyantra/app/src/main/java/com/stresssense/
+app/ui/screens/DashboardScreen.kt:287:75 
+Unresolved reference 'Air'.
+e: file:///E:/Harsh/VIT/SY/SEM%20IV/Hackathons
+/Pragyantra/app/src/main/java/com/stresssense/
+app/ui/screens/DashboardScreen.kt:360:67 
+Unresolved reference 'Lightbulb'.
+e: file:///E:/Harsh/VIT/SY/SEM%20IV/Hackathons
+/Pragyantra/app/src/main/java/com/stresssense/
+app/ui/screens/DashboardScreen.kt:421:63 
+Unresolved reference 'Timeline'.
+e: file:///E:/Harsh/VIT/SY/SEM%20IV/Hackathons
+/Pragyantra/app/src/main/java/com/stresssense/
+app/ui/screens/Navigation.kt:199:33 
+Unresolved reference 'size'.
+e: file:///E:/Harsh/VIT/SY/SEM%20IV/Hackathons
+/Pragyantra/app/src/main/java/com/stresssense/
+app/ui/screens/RecoveryScreen.kt:132:92 
+Unresolved reference 'CheckCircle'.
+e: file:///E:/Harsh/VIT/SY/SEM%20IV/Hackathons
+/Pragyantra/app/src/main/java/com/stresssense/
+app/ui/screens/RecoveryScreen.kt:132:155 
+Unresolved reference 'RadioButtonUnchecked'.
+
+> Task :app:compileDebugKotlin FAILED
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task 
+':app:compileDebugKotlin'.
+> A failure occurred while executing org.jetbr
+ains.kotlin.compilerRunner.btapi.BuildToolsApi
+CompilationWork
+   > Compilation error. See log for more 
+details
+
+* Try:
+> Run with --stacktrace option to get the 
+stack trace.
+> Run with --info or --debug option to get 
+more log output.
+> Run with --scan to get full insights.
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 10s
+30 actionable tasks: 1 executed, 29 up-to-date

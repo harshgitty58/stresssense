@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -45,14 +46,23 @@ import com.stresssense.app.ui.theme.TextPrimary
 import com.stresssense.app.ui.theme.StressSenseTheme
 import com.stresssense.app.viewmodel.StressSenseViewModel
 
-private enum class NavDest(val icon: String, val label: String) {
-    DASHBOARD("⬤", "Home"),
-    RECOVERY("🏆", "Recovery"),
-    DAWATRACK("💊", "DawaTrack"),
-    ANALYTICS("▦", "Analytics"),
-    PROFILE("◉", "Profile"),
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Analytics
+import androidx.compose.material.icons.filled.Healing
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Medication
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.ui.graphics.vector.ImageVector
+
+private enum class NavDest(val icon: ImageVector, val label: String) {
+    DASHBOARD(Icons.Default.Home, "Home"),
+    RECOVERY(Icons.Default.Healing, "Recovery"),
+    DAWATRACK(Icons.Default.Medication, "DawaTrack"),
+    ANALYTICS(Icons.Default.Analytics, "Analytics"),
+    PROFILE(Icons.Default.Person, "Profile"),
 }
 
+// ... StressSenseApp stays the same down to BottomNavBar ...
 @Composable
 fun StressSenseApp(vm: StressSenseViewModel = viewModel()) {
     var current by remember { mutableStateOf(NavDest.DASHBOARD) }
@@ -87,15 +97,40 @@ fun StressSenseApp(vm: StressSenseViewModel = viewModel()) {
                     NavDest.DASHBOARD -> DashboardScreen(
                         state = dashboard,
                         aiAnalysis = aiAnalysis,
-                        onShareClick = {
-                            val report = vm.generateHealthReport()
-                            val sendIntent = Intent().apply {
-                                action = Intent.ACTION_SEND
-                                putExtra(Intent.EXTRA_TEXT, report)
-                                type = "text/plain"
+                        onDownloadClick = {
+                            val pdfUri = com.stresssense.app.ui.components.PdfGenerator.generateHealthReportPdf(context, dashboard)
+                            if (pdfUri != null) {
+                                try {
+                                    val fileName = "StressSense_Report_${System.currentTimeMillis()}.pdf"
+                                    val contentResolver = context.contentResolver
+                                    val contentValues = android.content.ContentValues().apply {
+                                        put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+                                        put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "application/pdf")
+                                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                                            put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS)
+                                        }
+                                    }
+                                    
+                                    val downloadsUri = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                                        android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI
+                                    } else {
+                                        android.provider.MediaStore.Files.getContentUri("external")
+                                    }
+
+                                    val uri = contentResolver.insert(downloadsUri, contentValues)
+                                    if (uri != null) {
+                                        contentResolver.openOutputStream(uri)?.use { outputStream ->
+                                            context.contentResolver.openInputStream(pdfUri)?.use { inputStream ->
+                                                inputStream.copyTo(outputStream)
+                                            }
+                                        }
+                                        android.widget.Toast.makeText(context, "Report saved to Downloads", android.widget.Toast.LENGTH_LONG).show()
+                                    }
+                                } catch (e: Exception) {
+                                    android.widget.Toast.makeText(context, "Download failed", android.widget.Toast.LENGTH_SHORT).show()
+                                    e.printStackTrace()
+                                }
                             }
-                            val shareIntent = Intent.createChooser(sendIntent, "Share Health Report")
-                            context.startActivity(shareIntent)
                         },
                         onExerciseClick = { vm.takeBreak() },
                         onDismissEcg = { vm.dismissEcgPrompt() },
@@ -181,12 +216,11 @@ private fun NavItem(
                 .background(if (selected) TealPrimary else BackgroundDark),
         )
         Spacer(Modifier.height(4.dp))
-        Text(
-            text = dest.icon,
-            style = MaterialTheme.typography.bodyMedium.copy(
-                color = iconColor,
-                fontSize = 14.sp,
-            ),
+        androidx.compose.material3.Icon(
+            imageVector = dest.icon,
+            contentDescription = dest.label,
+            tint = iconColor,
+            modifier = Modifier.size(24.dp)
         )
         Text(
             text = dest.label,

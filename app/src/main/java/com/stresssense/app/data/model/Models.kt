@@ -53,3 +53,21 @@ data class SensorStatus(
     val batteryPct  : Int?,         // null if N/A
     val lastSync    : String,
 )
+
+// ── Supabase stress_logs table ────────────────────────────────────────────────
+@kotlinx.serialization.Serializable
+data class StressLog(
+    val id: String? = null,
+    val created_at: String? = null,
+    val heart_rate: Double? = null,
+    val spo2: Double? = null,
+    val screen_time: Double? = null,
+    val sleep_hours: Double? = null,
+    val stress_level: String? = null,
+    val stress_score: Double? = null,
+    val confidence: Double? = null,
+    val hidden_stress: Boolean? = null,
+    val prediction: String? = null,
+    val app_switches: Int? = null,
+    val social_media_ratio: Double? = null,
+)
