@@ -173,41 +173,29 @@ fun DawaTrackScreen(
                 }
             }
 
-            // 📅 Quick Reminders
-            item { SectionHeader("Reminders & Actions") }
+            // 📅 Medicine Expiry Reminders
+            item { 
+                MedicineExpiryCard(
+                    savedMedicines = state.savedMedicines,
+                    onViewClick = { showExpiryDialog = true }
+                )
+            }
+
+            // 📝 Prescription Reminders
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ActionCard("My Inventory", "⌛", BluePrimary, Modifier.weight(1f)) {
-                        showExpiryDialog = true
-                    }
-                    ActionCard("Prescription", "📝", TealPrimary, Modifier.weight(1f)) {
-                        showPrescriptionDialog = true
-                    }
-                    ActionCard("Reminder", "🔔", Gold, Modifier.weight(1f)) {
-                        showCheckupDialog = true
-                    }
-                    ActionCard("Add Real", "➕", TealPrimary, Modifier.weight(1f)) {
-                        showAddPrescriptionModal = true
-                    }
-                }
+                PrescriptionReminderCard(
+                    hasActivePrescription = state.activePrescription != null,
+                    onCreateClick = { showPrescriptionDialog = true },
+                    onViewClick = { showAddPrescriptionModal = true }
+                )
             }
 
-            // 🛡️ Medicine Safety Guidelines
-            item { SectionHeader("Medicine Safety Tips") }
-            items(safetyGuidelines) { tip ->
-                TipCard(tip.title, tip.desc, tip.icon, TealPrimary)
-            }
-
-            // 🥗 Nutrition & Diet
-            item { SectionHeader("Diet & Nutrition Tips") }
-            items(dietaryGuidelines) { tip ->
-                TipCard(tip.title, tip.desc, tip.icon, StressLow)
-            }
-
-            // 📰 Health Insights
-            item { SectionHeader("Medical News Updates") }
-            items(mockUpdates) { update ->
-                MedicalUpdateCard(update)
+            // 🏥 Checkup Reminders
+            item {
+                CheckupReminderCard(
+                    upcomingCheckups = state.checkups,
+                    onScheduleClick = { showCheckupDialog = true }
+                )
             }
         }
 
@@ -273,6 +261,16 @@ fun DawaTrackScreen(
                 onSave = { appt ->
                     onSaveCheckup(context, appt)
                     showCheckupDialog = false
+                }
+            )
+        }
+
+        if (showAddPrescriptionModal) {
+            RealPrescriptionModal(
+                onDismiss = { showAddPrescriptionModal = false },
+                onSave = { prescription, medicines, imageUri ->
+                    onSavePrescription(context, prescription, medicines, imageUri)
+                    showAddPrescriptionModal = false
                 }
             )
         }
@@ -469,6 +467,301 @@ fun Badge(text: String, bgColor: Color, textColor: Color) {
                 fontSize = 10.sp, 
                 fontWeight = FontWeight.SemiBold
             )
+        )
+    }
+}
+
+}
+
+@Composable
+fun MedicineExpiryCard(
+    savedMedicines: List<com.stresssense.app.data.model.SavedMedicine>,
+    onViewClick: () -> Unit
+) {
+    val expiringCount = savedMedicines.count { 
+        val daysLeft = ((it.expiryDate - System.currentTimeMillis()) / (24 * 60 * 60 * 1000L)).toInt()
+        daysLeft in 0..30
+    }
+    val expiredCount = savedMedicines.count {
+        val daysLeft = ((it.expiryDate - System.currentTimeMillis()) / (24 * 60 * 60 * 1000L)).toInt()
+        daysLeft < 0
+    }
+
+    AppCard(modifier = Modifier
+        .fillMaxWidth()
+        .clickable { onViewClick() }
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        "Medicine Expiry",
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontWeight = FontWeight.Bold,
+                            color = TextPrimary
+                        )
+                    )
+                    Text(
+                        "Track medicine expiration dates",
+                        style = MaterialTheme.typography.bodySmall.copy(color = TextMuted)
+                    )
+                }
+                Text("⌛", fontSize = 32.sp)
+            }
+
+            HorizontalDivider(color = BorderColor, thickness = 0.5.dp)
+
+            // Status Summary
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                StatusBadge(
+                    label = "Total Medicines",
+                    count = savedMedicines.size,
+                    color = BluePrimary,
+                    modifier = Modifier.weight(1f)
+                )
+                StatusBadge(
+                    label = "Expiring Soon",
+                    count = expiringCount,
+                    color = StressMod,
+                    modifier = Modifier.weight(1f)
+                )
+                StatusBadge(
+                    label = "Expired",
+                    count = expiredCount,
+                    color = StressHigh,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            Button(
+                onClick = onViewClick,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = BluePrimary.copy(alpha = 0.1f)),
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, BluePrimary)
+            ) {
+                Icon(Icons.Default.Visibility, contentDescription = null, tint = BluePrimary, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("View My Inventory", color = BluePrimary, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+fun PrescriptionReminderCard(
+    hasActivePrescription: Boolean,
+    onCreateClick: () -> Unit,
+    onViewClick: () -> Unit
+) {
+    AppCard(modifier = Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        "Prescription Reminders",
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontWeight = FontWeight.Bold,
+                            color = TextPrimary
+                        )
+                    )
+                    Text(
+                        "Manage and track prescriptions",
+                        style = MaterialTheme.typography.bodySmall.copy(color = TextMuted)
+                    )
+                }
+                Text("📝", fontSize = 32.sp)
+            }
+
+            HorizontalDivider(color = BorderColor, thickness = 0.5.dp)
+
+            // Status
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(
+                        if (hasActivePrescription) StressLow.copy(alpha = 0.1f) 
+                        else TealPrimary.copy(alpha = 0.1f)
+                    )
+                    .padding(12.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = if (hasActivePrescription) "✅ Prescription Pending Review" else "No active prescriptions",
+                    color = if (hasActivePrescription) StressLow else TealPrimary,
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold)
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    onClick = onCreateClick,
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = TealPrimary.copy(alpha = 0.1f)),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, TealPrimary)
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null, tint = TealPrimary, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Generate", color = TealPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
+                Button(
+                    onClick = onViewClick,
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = TealPrimary.copy(alpha = 0.1f)),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, TealPrimary)
+                ) {
+                    Icon(Icons.Default.Visibility, contentDescription = null, tint = TealPrimary, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Add Real", color = TealPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun CheckupReminderCard(
+    upcomingCheckups: List<CheckUpAppointment>,
+    onScheduleClick: () -> Unit
+) {
+    AppCard(modifier = Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        "Checkup Reminders",
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontWeight = FontWeight.Bold,
+                            color = TextPrimary
+                        )
+                    )
+                    Text(
+                        "Schedule and track appointments",
+                        style = MaterialTheme.typography.bodySmall.copy(color = TextMuted)
+                    )
+                }
+                Text("🏥", fontSize = 32.sp)
+            }
+
+            HorizontalDivider(color = BorderColor, thickness = 0.5.dp)
+
+            if (upcomingCheckups.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Gold.copy(alpha = 0.1f))
+                        .padding(12.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        "No upcoming checkups scheduled",
+                        color = Gold,
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold)
+                    )
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    upcomingCheckups.take(2).forEach { checkup ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Surface2)
+                                .padding(12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    checkup.doctorName,
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                                )
+                                Text(
+                                    checkup.reason,
+                                    style = MaterialTheme.typography.labelSmall.copy(color = TextMuted)
+                                )
+                            }
+                            Badge(
+                                "Scheduled",
+                                TealPrimary.copy(alpha = 0.15f),
+                                TealPrimary
+                            )
+                        }
+                    }
+                    if (upcomingCheckups.size > 2) {
+                        Text(
+                            "+${upcomingCheckups.size - 2} more",
+                            style = MaterialTheme.typography.labelSmall.copy(color = TextMuted),
+                            modifier = Modifier.align(Alignment.CenterHorizontally)
+                        )
+                    }
+                }
+            }
+
+            Button(
+                onClick = onScheduleClick,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Gold.copy(alpha = 0.1f)),
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, Gold)
+            ) {
+                Icon(Icons.Default.Add, contentDescription = null, tint = Gold, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Schedule Checkup", color = Gold, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+fun StatusBadge(
+    label: String,
+    count: Int,
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(color.copy(alpha = 0.1f))
+            .border(1.dp, color.copy(alpha = 0.3f), RoundedCornerShape(12.dp))
+            .padding(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(
+            text = count.toString(),
+            style = MaterialTheme.typography.titleMedium.copy(
+                color = color,
+                fontWeight = FontWeight.Bold
+            )
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(color = TextMuted),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center
         )
     }
 }
@@ -763,12 +1056,14 @@ fun AddMedicineModal(
                 
                 HorizontalDivider(color = BorderColor)
                 
-                Text("Reminder Preferences", style = MaterialTheme.typography.labelSmall.copy(color = TextMuted))
+                Text("Reminder Preferences", style = MaterialTheme.typography.labelSmall.copy(color = TextMuted, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp))
                 
-                ReminderToggle("15 Days Before", remind15Days) { remind15Days = it }
-                ReminderToggle("1 Week Before", remind7Days) { remind7Days = it }
-                ReminderToggle("1 Day Before", remind1Day) { remind1Day = it }
-                ReminderToggle("On Expiry Date", remindSameDay) { remindSameDay = it }
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ReminderToggle("15 Days Before", remind15Days) { remind15Days = it }
+                    ReminderToggle("1 Week Before", remind7Days) { remind7Days = it }
+                    ReminderToggle("1 Day Before", remind1Day) { remind1Day = it }
+                    ReminderToggle("On Expiry Date", remindSameDay) { remindSameDay = it }
+                }
             }
         },
         confirmButton = {
@@ -799,15 +1094,37 @@ fun AddMedicineModal(
 @Composable
 fun ReminderToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(
+                if (checked) TealPrimary.copy(alpha = 0.1f) else Surface2
+            )
+            .border(
+                width = 1.dp,
+                color = if (checked) TealPrimary.copy(alpha = 0.3f) else BorderColor,
+                shape = RoundedCornerShape(12.dp)
+            )
+            .padding(12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium)
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyMedium.copy(
+                color = if (checked) TealPrimary else TextSecondary
+            ),
+            fontWeight = if (checked) FontWeight.SemiBold else FontWeight.Normal
+        )
         Switch(
             checked = checked, 
             onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(checkedThumbColor = TealPrimary, checkedTrackColor = TealPrimary.copy(alpha = 0.3f))
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = TealPrimary,
+                checkedTrackColor = TealPrimary.copy(alpha = 0.3f),
+                uncheckedTrackColor = BorderColor.copy(alpha = 0.5f)
+            ),
+            modifier = Modifier.scale(0.85f)
         )
     }
 }
@@ -1215,7 +1532,7 @@ fun CheckupModal(
                 item { SectionHeader("Dynamic Reminders") }
                 item {
                     AppCard {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             CheckupReminderRow("15 Days Before", r15)
                             CheckupReminderRow("1 Week Before", r7)
                             CheckupReminderRow("1 Day Before", r1)
@@ -1255,26 +1572,76 @@ fun CheckupModal(
 
 @Composable
 fun CheckupReminderRow(label: String, state: MutableState<com.stresssense.app.data.model.ReminderPref>) {
-    Column {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(label, style = MaterialTheme.typography.bodyMedium)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(
+                if (state.value.enabled) TealPrimary.copy(alpha = 0.08f) else Surface2
+            )
+            .border(
+                width = 1.dp,
+                color = if (state.value.enabled) TealPrimary.copy(alpha = 0.3f) else BorderColor,
+                shape = RoundedCornerShape(12.dp)
+            )
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                label,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    color = if (state.value.enabled) TealPrimary else TextSecondary
+                ),
+                fontWeight = if (state.value.enabled) FontWeight.SemiBold else FontWeight.Normal
+            )
             Switch(
                 checked = state.value.enabled,
                 onCheckedChange = { state.value = state.value.copy(enabled = it) },
-                colors = SwitchDefaults.colors(checkedThumbColor = TealPrimary)
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = TealPrimary,
+                    checkedTrackColor = TealPrimary.copy(alpha = 0.3f),
+                    uncheckedTrackColor = BorderColor.copy(alpha = 0.5f)
+                ),
+                modifier = Modifier.scale(0.85f)
             )
         }
         if (state.value.enabled) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 8.dp)) {
-                Icon(Icons.Default.Schedule, contentDescription = null, modifier = Modifier.size(16.dp), tint = TextMuted)
-                Spacer(Modifier.width(8.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Surface.copy(alpha = 0.7f))
+                    .clickable { /* Time Picker in future */ }
+                    .padding(8.dp)
+            ) {
+                Icon(
+                    Icons.Default.Schedule,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = TealPrimary
+                )
                 Text(
                     text = state.value.time,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.clickable { /* Time Picker in future */ }
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        color = TealPrimary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                )
+                Spacer(Modifier.weight(1f))
+                Icon(
+                    Icons.Default.AccessTime,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                    tint = TealPrimary.copy(alpha = 0.6f)
                 )
             }
         }
-        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = BorderColor.copy(alpha = 0.5f))
     }
 }

@@ -327,7 +327,7 @@ class DawaTrackViewModel : ViewModel() {
                     }
 
                     if (cal.timeInMillis > System.currentTimeMillis()) {
-                        val intent = Intent(context, ExpiryNotificationReceiver::class.java).apply {
+                        val intent = Intent("com.stresssense.app.ALARM_NOTIFICATION").apply {
                             putExtra("medicine_name", label)
                             putExtra("message", "$label: Visit ${appointment.doctorName} at ${appointment.locationName}")
                             putExtra("notification_id", appointment.id.hashCode() + daysBefore)
@@ -345,6 +345,7 @@ class DawaTrackViewModel : ViewModel() {
                             cal.timeInMillis,
                             pendingIntent
                         )
+                        Log.d("DawaTrack", "Scheduled checkup alarm: ${appointment.doctorName} - $label")
                     }
                 }
             }
@@ -372,7 +373,7 @@ class DawaTrackViewModel : ViewModel() {
                     }
                 }
 
-                val intent = Intent(context, ExpiryNotificationReceiver::class.java).apply {
+                val intent = Intent("com.stresssense.app.ALARM_NOTIFICATION").apply {
                     putExtra("medicine_name", entry.medicineName)
                     putExtra("message", "Time for your $label medicine: ${entry.medicineName} ($pref)")
                     putExtra("notification_id", entry.id.hashCode() + label.hashCode())
@@ -391,6 +392,7 @@ class DawaTrackViewModel : ViewModel() {
                     AlarmManager.INTERVAL_DAY,
                     pendingIntent
                 )
+                Log.d("DawaTrack", "Scheduled prescription alarm: ${entry.medicineName} at $label ($timeStr)")
             }
         }
     }
@@ -409,7 +411,7 @@ class DawaTrackViewModel : ViewModel() {
             
             // Only schedule if time is in the future
             if (triggerTime > System.currentTimeMillis()) {
-                val intent = Intent(context, ExpiryNotificationReceiver::class.java).apply {
+                val intent = Intent("com.stresssense.app.ALARM_NOTIFICATION").apply {
                     putExtra("medicine_name", savedMed.medicine.name)
                     putExtra("message", message)
                     putExtra("notification_id", savedMed.id.hashCode() + index)
@@ -428,8 +430,9 @@ class DawaTrackViewModel : ViewModel() {
                         triggerTime,
                         pendingIntent
                     )
+                    Log.d("DawaTrack", "Scheduled medicine expiry alarm: ${savedMed.medicine.name} for $triggerTime")
                 } catch (e: SecurityException) {
-                    Log.e("Alarm", "Exact alarm permission not granted", e)
+                    Log.e("DawaTrack", "Exact alarm permission not granted", e)
                 }
             }
         }

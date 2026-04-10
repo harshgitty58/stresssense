@@ -17,6 +17,7 @@ class ExpiryNotificationReceiver : BroadcastReceiver() {
         val message = intent.getStringExtra("message") ?: "Your medicine is expiring soon!"
         val notificationId = intent.getIntExtra("notification_id", (0..1000).random())
 
+        android.util.Log.d("NotificationReceiver", "Showing notification: $medicineName - $message")
         showNotification(context, medicineName, message, notificationId)
     }
 
