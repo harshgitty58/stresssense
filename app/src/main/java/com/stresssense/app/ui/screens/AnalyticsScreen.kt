@@ -11,9 +11,15 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Smartphone
+import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.TrendingDown
+import androidx.compose.material.icons.filled.Air
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -29,6 +35,7 @@ fun AnalyticsScreen(
     state           : AnalyticsUiState,
     insightsState   : InsightsUiState,
     onFilterSelect  : (AnalyticsFilter) -> Unit,
+    onExportPdf     : () -> Unit = {}
 ) {
     val scroll = rememberScrollState()
 
@@ -41,9 +48,6 @@ fun AnalyticsScreen(
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         // Header
-        var isExporting by remember { mutableStateOf(false) }
-        val snackbarHostState = remember { SnackbarHostState() }
-        
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -54,28 +58,13 @@ fun AnalyticsScreen(
                 style = MaterialTheme.typography.headlineMedium,
             )
             
-            if (isExporting) {
+            if (state.isExporting) {
                 CircularProgressIndicator(modifier = Modifier.size(24.dp), color = TealPrimary, strokeWidth = 2.dp)
             } else {
-                IconButton(onClick = {
-                    isExporting = true
-                    // Simulate generation
-                }) {
+                IconButton(onClick = onExportPdf) {
                     Icon(Icons.Default.Description, contentDescription = "Export PDF", tint = TealPrimary)
                 }
             }
-        }
-        
-        LaunchedEffect(isExporting) {
-            if (isExporting) {
-                kotlinx.coroutines.delay(2000)
-                isExporting = false
-                snackbarHostState.showSnackbar("PDF Report saved to Downloads")
-            }
-        }
-        
-        Box {
-            SnackbarHost(hostState = snackbarHostState, modifier = Modifier.align(Alignment.TopCenter))
         }
 
         // Filter pills
@@ -106,84 +95,129 @@ fun AnalyticsScreen(
                 )
             }
             Spacer(Modifier.height(8.dp))
-            EcgWaveform(
-                points   = state.ecgWaveform,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(80.dp)
-                    .background(Surface3, RoundedCornerShape(12.dp)),
-            )
+            if (state.ecgWaveform.isNotEmpty()) {
+                EcgWaveform(
+                    points   = state.ecgWaveform,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(80.dp)
+                        .background(Surface3, RoundedCornerShape(12.dp)),
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(80.dp)
+                        .background(Surface3, RoundedCornerShape(12.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("Fetching ECG Data...", color = TextMuted)
+                }
+            }
             Spacer(Modifier.height(6.dp))
             Text(
-                text  = "Normal sinus rhythm — 98 bpm",
+                text  = state.currentEcgStatus,
                 style = MaterialTheme.typography.bodyMedium.copy(color = TextMuted),
             )
         }
 
         // ── Heart Rate Trend
         AppCard(modifier = Modifier.fillMaxWidth()) {
-            SectionHeader("Heart Rate Trend")
+            SectionHeader("Heart Rate Trend (Real-time)")
             Spacer(Modifier.height(6.dp))
-            // Peak label
+            val currentHr = state.heartRateTrend.lastOrNull()?.toInt() ?: 0
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                MetricPill("Peak", "104 bpm", StressHigh)
-                MetricPill("Avg",  "86 bpm",  StressMod)
-                MetricPill("Min",  "68 bpm",  StressLow)
+                MetricPill("Current", "$currentHr bpm", if(currentHr > 100) StressHigh else TealPrimary)
+                MetricPill("Avg",  "${state.heartRateTrend.average().takeIf { !it.isNaN() }?.toInt() ?: 0} bpm",  StressMod)
+                MetricPill("Min",  "${state.heartRateTrend.minOrNull()?.toInt() ?: 0} bpm",  StressLow)
             }
             Spacer(Modifier.height(10.dp))
-            SparkLine(
-                points   = state.heartRateTrend,
-                color    = StressHigh,
-                filled   = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(90.dp),
-            )
+            if (state.heartRateTrend.size > 1) {
+                SparkLine(
+                    points   = state.heartRateTrend,
+                    color    = StressHigh,
+                    filled   = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(90.dp),
+                )
+            }
+        }
+
+        // ── SpO2 Trend
+        AppCard(modifier = Modifier.fillMaxWidth()) {
+            SectionHeader("Blood Oxygen (SpO2)")
+            Spacer(Modifier.height(6.dp))
+            val currentSpo2 = state.spo2Trend.lastOrNull()?.toInt() ?: 0
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                MetricPill("Current", "$currentSpo2 %", if(currentSpo2 < 94) StressHigh else TealPrimary)
+                MetricPill("Avg",  "${state.spo2Trend.average().takeIf { !it.isNaN() }?.toInt() ?: 0} %",  TealPrimary)
+                MetricPill("Min",  "${state.spo2Trend.minOrNull()?.toInt() ?: 0} %",  StressLow)
+            }
+            Spacer(Modifier.height(10.dp))
+            if (state.spo2Trend.size > 1) {
+                SparkLine(
+                    points   = state.spo2Trend,
+                    color    = BluePrimary,
+                    filled   = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(90.dp),
+                )
+            }
         }
 
         // ── HRV Trend
         AppCard(modifier = Modifier.fillMaxWidth()) {
             SectionHeader("Heart Rate Variability (HRV)")
             Spacer(Modifier.height(6.dp))
+            val currentHrv = state.hrvTrend.lastOrNull()?.value?.toInt() ?: 0
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                MetricPill("Current",  "28 ms", StressHigh)
+                MetricPill("Current",  "$currentHrv ms", if(currentHrv < 40) StressHigh else TealPrimary)
                 MetricPill("Baseline", "45 ms", TealPrimary)
             }
             Spacer(Modifier.height(10.dp))
-            SparkLine(
-                points   = state.hrvTrend.map { it.value },
-                color    = BluePrimary,
-                filled   = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(90.dp),
-            )
+            if (state.hrvTrend.size > 1) {
+                SparkLine(
+                    points   = state.hrvTrend.map { it.value },
+                    color    = TealPrimary,
+                    filled   = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(90.dp),
+                )
+            }
         }
 
         // ── Stress History
         AppCard(modifier = Modifier.fillMaxWidth()) {
-            SectionHeader("Stress History")
+            SectionHeader("Stress History (Real-time)")
             Spacer(Modifier.height(8.dp))
-            SparkLine(
-                points   = state.stressTrend.map { it.score },
-                color    = StressHigh,
-                filled   = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(100.dp),
-            )
+            if (state.stressTrend.size > 1) {
+                SparkLine(
+                    points   = state.stressTrend.map { it.score },
+                    color    = StressHigh,
+                    filled   = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(100.dp),
+                )
+            }
             Spacer(Modifier.height(6.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                state.stressTrend.forEach {
+                state.stressTrend.takeLast(5).forEach {
                     Text(
                         text  = it.hourLabel,
                         style = MaterialTheme.typography.labelSmall,
@@ -199,7 +233,7 @@ fun AnalyticsScreen(
             style = MaterialTheme.typography.headlineSmall,
         )
         Text(
-            text  = "Based on your last 24 hours of biometric and device data",
+            text  = "Based on your latest biometric and device data",
             style = MaterialTheme.typography.bodyMedium.copy(color = TextMuted),
         )
 
@@ -257,7 +291,7 @@ private fun MetricPill(label: String, value: String, color: androidx.compose.ui.
             style = MaterialTheme.typography.bodyMedium.copy(
                 color      = color,
                 fontWeight = FontWeight.W600,
-                fontSize   = 13.sp,
+                fontSize = 13.sp,
             ),
         )
     }
@@ -347,9 +381,17 @@ private fun InsightItem(insight: AiInsight) {
                 .background(accentColor.copy(alpha = 0.12f)),
             contentAlignment = Alignment.Center,
         ) {
-            Text(
-                text  = insight.icon,
-                style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp),
+            androidx.compose.material3.Icon(
+                imageVector = when(insight.icon) {
+                    "smartphone" -> androidx.compose.material.icons.Icons.Default.Smartphone
+                    "bedtime" -> androidx.compose.material.icons.Icons.Default.Bedtime
+                    "favorite" -> androidx.compose.material.icons.Icons.Default.Favorite
+                    "trending_down" -> androidx.compose.material.icons.Icons.Default.TrendingDown
+                    else -> androidx.compose.material.icons.Icons.Default.Air
+                },
+                contentDescription = null,
+                tint = accentColor,
+                modifier = Modifier.size(24.dp)
             )
         }
 

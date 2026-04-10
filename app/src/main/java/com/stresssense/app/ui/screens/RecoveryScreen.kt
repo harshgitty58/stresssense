@@ -8,6 +8,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -79,10 +82,17 @@ fun RecoveryScreen(state: DashboardUiState, onTakeBreak: () -> Unit) {
         // ── Habits Checklist
         SectionHeader("Recovery Habits")
         
-        HabitRow("Good Sleep (>7h)", state.vitals.sleepHours >= 7f, "+10 pts")
-        HabitRow("Low Screen Time (<4h)", state.vitals.screenTime <= 4f, "+5 pts")
-        HabitRow("Breaks Taken (${state.breaksTaken})", state.breaksTaken > 0, "+8 pts/break")
-        HabitRow("Low Stress State", state.vitals.stressLevel.name == "LOW", "+21 pts")
+        val maxSleep = 30
+        val sleepScore = ((state.vitals.sleepHours / 8f) * 20f + (if (state.vitals.sleepHours >= 7f) 10f else 0f)).coerceAtMost(30f).toInt()
+        HabitRow("Sleep Quality (${String.format("%.1f", state.vitals.sleepHours)}h)", state.vitals.sleepHours >= 7f, "+$sleepScore/$maxSleep pts")
+        
+        val maxScreen = 20
+        val screenPenalty = (state.vitals.screenTime / 6f) * 15f
+        val screenScore = (20f - screenPenalty).coerceIn(0f, 20f).toInt()
+        HabitRow("Screen Time (${String.format("%.1f", state.vitals.screenTime)}h)", state.vitals.screenTime <= 4f, "+$screenScore/$maxScreen pts")
+        
+        HabitRow("Breaks Taken (${state.breaksTaken})", state.breaksTaken > 0, "+${(state.breaksTaken * 8).coerceAtMost(24)}/24 pts")
+        HabitRow("Low Stress State", state.vitals.stressLevel.name == "LOW", if (state.vitals.stressLevel.name == "LOW") "+20/20 pts" else "+0/20 pts")
 
         // ── Action Section
         AppCard(modifier = Modifier.fillMaxWidth()) {
@@ -121,9 +131,11 @@ fun HabitRow(label: String, completed: Boolean, points: String) {
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                if (completed) "✅" else "⭕",
-                fontSize = 18.sp
+            Icon(
+                imageVector = if (completed) androidx.compose.material.icons.Icons.Default.CheckCircle else androidx.compose.material.icons.Icons.Default.RadioButtonUnchecked,
+                contentDescription = null,
+                tint = if (completed) TealPrimary else TextSecondary,
+                modifier = Modifier.size(24.dp)
             )
             Spacer(Modifier.width(12.dp))
             Text(label, style = MaterialTheme.typography.bodyLarge.copy(color = TextPrimary))

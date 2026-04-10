@@ -14,13 +14,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -28,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import com.stresssense.app.R
 import com.stresssense.app.ui.components.*
 import com.stresssense.app.ui.theme.*
+import com.stresssense.app.utils.UsageStatsHelper
 import com.stresssense.app.viewmodel.AiAnalysisUiState
 import com.stresssense.app.viewmodel.DashboardUiState
 import com.stresssense.app.viewmodel.StressExercise
@@ -36,7 +38,7 @@ import com.stresssense.app.viewmodel.StressExercise
 fun DashboardScreen(
     state          : DashboardUiState,
     aiAnalysis     : AiAnalysisUiState,
-    onShareClick   : () -> Unit,
+    onDownloadClick: () -> Unit,
     onExerciseClick: (StressExercise) -> Unit,
     onDismissEcg   : () -> Unit,
     onFeedback     : (Boolean) -> Unit,
@@ -49,10 +51,14 @@ fun DashboardScreen(
             onDismissRequest = onDismissEcg,
             containerColor = Surface2,
             title = {
-                Text(
-                    "💓  Elevated Stress Detected",
-                    style = MaterialTheme.typography.titleLarge.copy(color = StressHigh)
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(androidx.compose.material.icons.Icons.Default.Warning, contentDescription = null, tint = StressHigh, modifier = Modifier.size(24.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        "Elevated Stress Detected",
+                        style = MaterialTheme.typography.titleLarge.copy(color = StressHigh)
+                    )
+                }
             },
             text = {
                 Text(
@@ -78,56 +84,63 @@ fun DashboardScreen(
         )
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Background)
-            .verticalScroll(scroll)
-            .padding(horizontal = 20.dp, vertical = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(20.dp),
-    ) {
-        // ── Top bar
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.ic_logo),
-                    contentDescription = "App Logo",
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(CircleShape)
-                )
-                Column {
-                    Text(
-                        text  = "Good morning, Harsh",
-                        style = MaterialTheme.typography.titleLarge,
-                    )
-                    Text(
-                        text  = "Real-time stress analysis",
-                        style = MaterialTheme.typography.bodyMedium.copy(color = TextMuted),
-                    )
-                }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                IconButton(
-                    onClick = onShareClick,
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(Surface2)
-                        .size(40.dp)
-                ) {
-                    Icon(Icons.Default.Share, contentDescription = "Share Report", tint = TealPrimary, modifier = Modifier.size(20.dp))
-                }
-                LiveDot()
-            }
+    val context = LocalContext.current
+    var actualScreenTimeHours by remember { mutableFloatStateOf(0f) }
+
+    LaunchedEffect(Unit) {
+        if (UsageStatsHelper.hasUsageStatsPermission(context)) {
+            actualScreenTimeHours = UsageStatsHelper.getTodayScreenTimeHours(context)
+        } else {
+            // Uncomment to prompt user automatically, 
+            // but for a smooth experience without disrupting the hackathon flow
+            // we will just request it or show mock fallback.
+            // UsageStatsHelper.requestUsageStatsPermission(context)
         }
+    }
+
+    // fallback to vitals if usage stats not granted
+    val finalScreenTime = if (actualScreenTimeHours > 0f) actualScreenTimeHours else state.vitals.screenTime
+
+    // Wrap in Box for absolute TopEnd positioning of share button
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Background)
+                .verticalScroll(scroll)
+                .padding(horizontal = 20.dp, vertical = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            // ── Top bar
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                horizontalArrangement = Arrangement.Start,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.ic_logo),
+                        contentDescription = "App Logo",
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(CircleShape)
+                    )
+                    Column {
+                        Text(
+                            text  = "Good morning, Harsh",
+                            style = MaterialTheme.typography.titleLarge,
+                        )
+                        Text(
+                            text  = "Real-time stress analysis",
+                            style = MaterialTheme.typography.bodyMedium.copy(color = TextMuted),
+                        )
+                    }
+                }
+            }
 
         // ── Stress ring
         StressRing(
@@ -187,14 +200,36 @@ fun DashboardScreen(
                 accent   = BluePrimary,
                 modifier = Modifier.weight(1f),
             )
-            val scH = state.vitals.screenTime.toInt()
-            val scM = ((state.vitals.screenTime - scH) * 60).toInt()
-            StatCard(
-                label    = "Screen Time",
-                value    = "${scH}h ${scM}m",
-                accent   = TealPrimary,
-                modifier = Modifier.weight(1f),
-            )
+            val scH = finalScreenTime.toInt()
+            val scM = ((finalScreenTime - scH) * 60).toInt()
+            
+            Box(modifier = Modifier.weight(1f)) {
+                StatCard(
+                    label    = "System S. Time",
+                    value    = "${scH}h ${scM}m",
+                    accent   = TealPrimary,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                
+                // Show a small overlay icon if permission is missing
+                if (actualScreenTimeHours == 0f && !UsageStatsHelper.hasUsageStatsPermission(context)) {
+                    IconButton(
+                        onClick = { UsageStatsHelper.requestUsageStatsPermission(context) },
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(4.dp)
+                            .size(24.dp)
+                            .background(TealPrimary.copy(alpha = 0.1f), CircleShape)
+                    ) {
+                        Icon(
+                            imageVector = androidx.compose.material.icons.Icons.Default.Settings,
+                            contentDescription = "Grant Permission",
+                            tint = TealPrimary,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                }
+            }
         }
 
         // ── 24h stress trend
@@ -215,11 +250,14 @@ fun DashboardScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                state.stressTrend.map { it.hourLabel }.forEach { label ->
-                    Text(
-                        text  = label,
-                        style = MaterialTheme.typography.labelSmall,
-                    )
+                if (state.stressTrend.isNotEmpty()) {
+                    Text(text = state.stressTrend.first().hourLabel, style = MaterialTheme.typography.labelSmall)
+                    if (state.stressTrend.size > 2) {
+                        Text(text = state.stressTrend[state.stressTrend.size / 2].hourLabel, style = MaterialTheme.typography.labelSmall)
+                    }
+                    if (state.stressTrend.size > 1) {
+                         Text(text = state.stressTrend.last().hourLabel, style = MaterialTheme.typography.labelSmall)
+                    }
                 }
             }
         }
@@ -244,6 +282,28 @@ fun DashboardScreen(
 
         Spacer(Modifier.height(8.dp))
     }
+
+    // Absolute Top End floating controls
+    Row(
+        modifier = Modifier
+            .align(Alignment.TopEnd)
+            .padding(top = 16.dp, end = 16.dp),
+        verticalAlignment = Alignment.CenterVertically, 
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        LiveDot()
+        IconButton(
+            onClick = onDownloadClick,
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(Surface2)
+                .size(40.dp)
+                .border(0.5.dp, BorderColor, CircleShape)
+        ) {
+            Icon(Icons.Default.Download, contentDescription = "Download Report", tint = TealPrimary, modifier = Modifier.size(20.dp))
+        }
+    }
+  }
 }
 
 @Composable
@@ -275,7 +335,17 @@ fun ExerciseCard(ex: StressExercise, onClick: () -> Unit) {
         border = BorderStroke(0.5.dp, BorderColor)
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(ex.icon, fontSize = 24.sp)
+            androidx.compose.material3.Icon(
+                imageVector = when(ex.icon) {
+                    "self_improvement" -> androidx.compose.material.icons.Icons.Default.SelfImprovement
+                    "directions_walk" -> androidx.compose.material.icons.Icons.Default.DirectionsWalk
+                    "bedtime" -> androidx.compose.material.icons.Icons.Default.Bedtime
+                    else -> androidx.compose.material.icons.Icons.Default.Air
+                },
+                contentDescription = null,
+                tint = TealPrimary,
+                modifier = Modifier.size(24.dp)
+            )
             Text(ex.title, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), maxLines = 1)
             Text(ex.duration, style = MaterialTheme.typography.labelSmall.copy(color = TealPrimary))
         }
@@ -342,7 +412,12 @@ private fun AiInsightCard(insight: String, isPersonalized: Boolean = false) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(text = "✦", style = MaterialTheme.typography.bodyLarge.copy(color = BluePrimary))
+                Icon(
+                    androidx.compose.material.icons.Icons.Default.Lightbulb,
+                    contentDescription = null,
+                    tint = BluePrimary,
+                    modifier = Modifier.size(16.dp)
+                )
                 Text(
                     text  = "SMART TIP",
                     style = MaterialTheme.typography.labelLarge.copy(
@@ -398,7 +473,12 @@ private fun RiskTomorrowCard(prediction: String) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(text = "🔮", style = MaterialTheme.typography.bodyLarge)
+            Icon(
+                androidx.compose.material.icons.Icons.Default.Timeline,
+                contentDescription = null,
+                tint = StressMod,
+                modifier = Modifier.size(16.dp)
+            )
             Text(
                 text  = "RISK FOR TOMORROW",
                 style = MaterialTheme.typography.labelLarge.copy(
