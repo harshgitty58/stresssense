@@ -13,6 +13,12 @@ import com.stresssense.app.R
 
 class ExpiryNotificationReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        val action = intent.action
+        if (action != "com.stresssense.app.ALARM_NOTIFICATION") {
+            android.util.Log.d("NotificationReceiver", "Ignoring action: $action")
+            return
+        }
+
         val medicineName = intent.getStringExtra("medicine_name") ?: "Medicine"
         val message = intent.getStringExtra("message") ?: "Your medicine is expiring soon!"
         val notificationId = intent.getIntExtra("notification_id", (0..1000).random())

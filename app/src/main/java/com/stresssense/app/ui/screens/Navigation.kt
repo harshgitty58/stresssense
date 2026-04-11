@@ -24,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,6 +47,7 @@ import com.stresssense.app.ui.theme.TextPrimary
 import com.stresssense.app.ui.theme.StressSenseTheme
 import com.stresssense.app.viewmodel.StressSenseViewModel
 import com.stresssense.app.viewmodel.DawaTrackViewModel
+import com.stresssense.app.utils.UsageStatsHelper
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Analytics
@@ -79,6 +81,15 @@ fun StressSenseApp(
     val aiAnalysis by vm.aiAnalysis.collectAsStateWithLifecycle()
     
     val context = LocalContext.current
+
+    LaunchedEffect(context) {
+        vm.attachContext(context)
+        if (!UsageStatsHelper.hasUsageStatsPermission(context)) {
+            UsageStatsHelper.requestUsageStatsPermission(context)
+        } else {
+            vm.refreshUsageDerivedVitals()
+        }
+    }
 
     Scaffold(
         containerColor = BackgroundDark,
@@ -139,6 +150,7 @@ fun StressSenseApp(
                         onExerciseClick = { vm.takeBreak() },
                         onDismissEcg = { vm.dismissEcgPrompt() },
                         onFeedback = { correct -> vm.sendFeedback(correct) },
+                        onRefreshUsage = { vm.refreshUsageDerivedVitals() },
                     )
                     NavDest.RECOVERY -> RecoveryScreen(
                         state = dashboard,
@@ -155,18 +167,19 @@ fun StressSenseApp(
                         onSavePrescription = { context, p, meds, uri -> dawaVm.saveFullPrescription(context, p, meds, uri) },
                         onInitPlaces = { context -> dawaVm.initPlaces(context) },
                         onSearchPlaces = { query -> dawaVm.searchPlaces(query) },
+                        onResolvePlaceCoordinates = { placeId, callback ->
+                            dawaVm.fetchPlaceCoordinates(placeId, callback)
+                        },
                         onSaveCheckup = { context, appt -> dawaVm.saveCheckup(context, appt) }
                     )
                     NavDest.ANALYTICS -> AnalyticsScreen(
                         state = analytics,
                         insightsState = insights,
+                        aiAnalysis = aiAnalysis,
                         onFilterSelect = vm::selectAnalyticsFilter,
                         onExportPdf = { vm.exportAnalyticsPdf(context) }
                     )
-                    NavDest.PROFILE -> ProfileScreen(
-                        state = profile,
-                        onApprovePrescriptions = dawaVm::approvePrescription
-                    )
+                    NavDest.PROFILE -> ProfileScreen(state = profile)
                 }
             }
         }

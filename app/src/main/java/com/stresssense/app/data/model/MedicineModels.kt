@@ -96,7 +96,7 @@ data class Prescription(
     @SerialName("image_url")
     val imageUrl: String? = null,
     @SerialName("created_at")
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long? = null
 )
 
 @Serializable
@@ -104,7 +104,7 @@ data class PrescriptionMedicineEntry(
     @SerialName("id")
     val id: String? = null,
     @SerialName("prescription_id")
-    val prescriptionId: String,
+    val prescriptionId: String? = null,
     @SerialName("medicine_name")
     val medicineName: String,
     @SerialName("medicine_type")
@@ -167,5 +167,5 @@ data class CheckUpAppointment(
     val remindSameDay: ReminderPref = ReminderPref(enabled = true, time = "09:00"),
     
     @SerialName("created_at")
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: String? = null
 )

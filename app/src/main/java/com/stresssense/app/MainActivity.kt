@@ -7,11 +7,9 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.runtime.*
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
-import com.stresssense.app.ui.screens.SplashScreen
 import com.stresssense.app.ui.screens.StressSenseApp
 import com.stresssense.app.ui.theme.StressSenseTheme
 
@@ -41,13 +39,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             StressSenseTheme {
-                var showSplash by remember { mutableStateOf(true) }
-
-                if (showSplash) {
-                    SplashScreen(onFinished = { showSplash = false })
-                } else {
-                    StressSenseApp()
-                }
+                StressSenseApp()
             }
         }
     }

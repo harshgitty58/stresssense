@@ -1,6 +1,5 @@
 package com.stresssense.app.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -26,7 +25,6 @@ import com.stresssense.app.viewmodel.ProfileUiState
 @Composable
 fun ProfileScreen(
     state: ProfileUiState,
-    onApprovePrescriptions: () -> Unit
 ) {
     val scroll = rememberScrollState()
     var alertsEnabled by remember { mutableStateOf(true) }
@@ -58,7 +56,7 @@ fun ProfileScreen(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text  = state.userName.first().uppercase(),
+                        text  = state.userName.firstOrNull()?.uppercase() ?: "U",
                         style = MaterialTheme.typography.headlineMedium.copy(
                             color      = TealPrimary,
                             fontWeight = FontWeight.W600,
@@ -84,11 +82,11 @@ fun ProfileScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
-                ProfileStat(label = "Days Active",    value = "34")
+                ProfileStat(label = "Connected", value = "${state.connectedSensors}/${state.totalSensors}")
                 VerticalDividerThin()
-                ProfileStat(label = "Avg Stress",     value = "64")
+                ProfileStat(label = "Avg Stress", value = state.avgStressScore.toString())
                 VerticalDividerThin()
-                ProfileStat(label = "Insights",       value = "127")
+                ProfileStat(label = "Insights", value = state.insightsCount.toString())
             }
         }
 
@@ -114,7 +112,7 @@ fun ProfileScreen(
                         .background(TealPrimary),
                 )
                 Text(
-                    text  = "All systems synced",
+                    text  = "Live profile synced",
                     style = MaterialTheme.typography.bodyMedium.copy(color = TealPrimary),
                 )
             }
@@ -132,7 +130,7 @@ fun ProfileScreen(
         }
 
         // ── App settings
-        SectionHeader("Settings & Admin")
+        SectionHeader("Settings")
         AppCard(modifier = Modifier.fillMaxWidth()) {
             SettingsRowToggle("High stress alerts", alertsEnabled) { alertsEnabled = it }
             HorizontalDividerThin()
@@ -140,19 +138,13 @@ fun ProfileScreen(
             HorizontalDividerThin()
             SettingsRow("Refresh rate", "Every 30 seconds")
             HorizontalDividerThin()
+            SettingsRow("Focus reminders", "Enabled")
+            HorizontalDividerThin()
+            SettingsRow("Language", "English")
+            HorizontalDividerThin()
+            SettingsRow("Theme", "Adaptive")
+            HorizontalDividerThin()
             SettingsRow("App version", "1.0.0-beta")
-            
-            Spacer(Modifier.height(16.dp))
-            
-            Button(
-                onClick = onApprovePrescriptions,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(containerColor = TealPrimary.copy(alpha = 0.1f)),
-                border = BorderStroke(1.dp, TealPrimary),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Text("Approve Pending Prescriptions", color = TealPrimary, fontWeight = FontWeight.Bold)
-            }
         }
 
         Spacer(Modifier.height(8.dp))
@@ -298,6 +290,6 @@ private fun HorizontalDividerThin() {
 @Composable
 fun ProfileScreenPreview() {
     StressSenseTheme {
-        ProfileScreen(state = ProfileUiState(), onApprovePrescriptions = {})
+        ProfileScreen(state = ProfileUiState())
     }
 }

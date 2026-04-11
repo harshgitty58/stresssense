@@ -21,15 +21,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.stresssense.app.R
 import com.stresssense.app.ui.components.*
 import com.stresssense.app.ui.theme.*
-import com.stresssense.app.utils.UsageStatsHelper
 import com.stresssense.app.viewmodel.AiAnalysisUiState
 import com.stresssense.app.viewmodel.DashboardUiState
 import com.stresssense.app.viewmodel.StressExercise
@@ -42,6 +41,7 @@ fun DashboardScreen(
     onExerciseClick: (StressExercise) -> Unit,
     onDismissEcg   : () -> Unit,
     onFeedback     : (Boolean) -> Unit,
+    onRefreshUsage: () -> Unit,
 ) {
     val scroll = rememberScrollState()
 
@@ -84,51 +84,41 @@ fun DashboardScreen(
         )
     }
 
-    val context = LocalContext.current
-    var actualScreenTimeHours by remember { mutableFloatStateOf(0f) }
-
+    val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(Unit) {
-        if (UsageStatsHelper.hasUsageStatsPermission(context)) {
-            actualScreenTimeHours = UsageStatsHelper.getTodayScreenTimeHours(context)
-        } else {
-            // Uncomment to prompt user automatically, 
-            // but for a smooth experience without disrupting the hackathon flow
-            // we will just request it or show mock fallback.
-            // UsageStatsHelper.requestUsageStatsPermission(context)
+        onRefreshUsage()
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                onRefreshUsage()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
         }
     }
 
-    // fallback to vitals if usage stats not granted
-    val finalScreenTime = if (actualScreenTimeHours > 0f) actualScreenTimeHours else state.vitals.screenTime
-
-    // Wrap in Box for absolute TopEnd positioning of share button
-    Box(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Background)
-                .verticalScroll(scroll)
-                .padding(horizontal = 20.dp, vertical = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-        ) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Background)
+            .verticalScroll(scroll)
+            .padding(horizontal = 20.dp, vertical = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
             // ── Top bar
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                horizontalArrangement = Arrangement.Start,
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.ic_logo),
-                        contentDescription = "App Logo",
-                        modifier = Modifier
-                            .size(42.dp)
-                            .clip(CircleShape)
-                    )
                     Column {
                         Text(
                             text  = "Good morning, Harsh",
@@ -137,6 +127,28 @@ fun DashboardScreen(
                         Text(
                             text  = "Real-time stress analysis",
                             style = MaterialTheme.typography.bodyMedium.copy(color = TextMuted),
+                        )
+                    }
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    LiveDot()
+                    IconButton(
+                        onClick = onDownloadClick,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(Surface2)
+                            .size(40.dp)
+                            .border(0.5.dp, BorderColor, CircleShape)
+                    ) {
+                        Icon(
+                            Icons.Default.Download,
+                            contentDescription = "Download Report",
+                            tint = TealPrimary,
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }
@@ -200,36 +212,14 @@ fun DashboardScreen(
                 accent   = BluePrimary,
                 modifier = Modifier.weight(1f),
             )
-            val scH = finalScreenTime.toInt()
-            val scM = ((finalScreenTime - scH) * 60).toInt()
-            
-            Box(modifier = Modifier.weight(1f)) {
-                StatCard(
-                    label    = "System S. Time",
-                    value    = "${scH}h ${scM}m",
-                    accent   = TealPrimary,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                
-                // Show a small overlay icon if permission is missing
-                if (actualScreenTimeHours == 0f && !UsageStatsHelper.hasUsageStatsPermission(context)) {
-                    IconButton(
-                        onClick = { UsageStatsHelper.requestUsageStatsPermission(context) },
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(4.dp)
-                            .size(24.dp)
-                            .background(TealPrimary.copy(alpha = 0.1f), CircleShape)
-                    ) {
-                        Icon(
-                            imageVector = androidx.compose.material.icons.Icons.Default.Settings,
-                            contentDescription = "Grant Permission",
-                            tint = TealPrimary,
-                            modifier = Modifier.size(14.dp)
-                        )
-                    }
-                }
-            }
+            val scH = state.vitals.screenTime.toInt()
+            val scM = ((state.vitals.screenTime - scH) * 60).toInt()
+            StatCard(
+                label    = "System S. Time",
+                value    = "${scH}h ${scM}m",
+                accent   = TealPrimary,
+                modifier = Modifier.weight(1f),
+            )
         }
 
         // ── 24h stress trend
@@ -266,6 +256,7 @@ fun DashboardScreen(
         val tipText = if (aiAnalysis.smartTip.isNotBlank()) aiAnalysis.smartTip else state.aiInsight
         AiInsightCard(
             insight       = tipText,
+            suggestion    = aiAnalysis.suggestions.firstOrNull(),
             isPersonalized = aiAnalysis.isPersonalized,
         )
 
@@ -282,28 +273,6 @@ fun DashboardScreen(
 
         Spacer(Modifier.height(8.dp))
     }
-
-    // Absolute Top End floating controls
-    Row(
-        modifier = Modifier
-            .align(Alignment.TopEnd)
-            .padding(top = 16.dp, end = 16.dp),
-        verticalAlignment = Alignment.CenterVertically, 
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        LiveDot()
-        IconButton(
-            onClick = onDownloadClick,
-            modifier = Modifier
-                .clip(CircleShape)
-                .background(Surface2)
-                .size(40.dp)
-                .border(0.5.dp, BorderColor, CircleShape)
-        ) {
-            Icon(Icons.Default.Download, contentDescription = "Download Report", tint = TealPrimary, modifier = Modifier.size(20.dp))
-        }
-    }
-  }
 }
 
 @Composable
@@ -393,7 +362,7 @@ private fun LiveDot() {
 
 // ── AI Insight card ───────────────────────────────────────────────────────────
 @Composable
-private fun AiInsightCard(insight: String, isPersonalized: Boolean = false) {
+private fun AiInsightCard(insight: String, suggestion: String? = null, isPersonalized: Boolean = false) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -454,6 +423,15 @@ private fun AiInsightCard(insight: String, isPersonalized: Boolean = false) {
                 fontWeight = FontWeight.W400,
             ),
         )
+        if (!suggestion.isNullOrBlank()) {
+            Text(
+                text = "Suggestion: $suggestion",
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    color = TextSecondary,
+                    fontWeight = FontWeight.W500,
+                ),
+            )
+        }
     }
 }
 

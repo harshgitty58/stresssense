@@ -16,6 +16,9 @@ import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.TrendingDown
 import androidx.compose.material.icons.filled.Air
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,6 +37,7 @@ import com.stresssense.app.viewmodel.*
 fun AnalyticsScreen(
     state           : AnalyticsUiState,
     insightsState   : InsightsUiState,
+    aiAnalysis      : AiAnalysisUiState,
     onFilterSelect  : (AnalyticsFilter) -> Unit,
     onExportPdf     : () -> Unit = {}
 ) {
@@ -237,16 +241,92 @@ fun AnalyticsScreen(
             style = MaterialTheme.typography.bodyMedium.copy(color = TextMuted),
         )
 
+        val renderedInsights = if (aiAnalysis.generatedInsights.isNotEmpty()) {
+            aiAnalysis.generatedInsights.map { generated ->
+                val severity = when (generated.severity.lowercase()) {
+                    "high" -> StressLevel.HIGH
+                    "moderate" -> StressLevel.MODERATE
+                    else -> StressLevel.LOW
+                }
+                AiInsight(
+                    id = generated.hashCode(),
+                    icon = when (severity) {
+                        StressLevel.HIGH -> "error"
+                        StressLevel.MODERATE -> "warning"
+                        StressLevel.LOW -> "insight"
+                    },
+                    title = generated.title,
+                    description = generated.description,
+                    severity = severity,
+                )
+            }
+        } else {
+            insightsState.insights
+        }
+
+        AppCard(modifier = Modifier.fillMaxWidth()) {
+            SectionHeader("AI Analysis")
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    MetricPill("Stress Score", String.format("%.1f", aiAnalysis.stressScore), StressMod)
+                }
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    MetricPill("Stress Level", aiAnalysis.stressLevel.ifBlank { "N/A" }, when (aiAnalysis.stressLevel.uppercase()) {
+                        "HIGH" -> StressHigh
+                        "MODERATE" -> StressMod
+                        "LOW" -> StressLow
+                        else -> TextMuted
+                    })
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    MetricPill("Body Risk", String.format("%.1f", aiAnalysis.hardwareRisk), StressHigh)
+                }
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    MetricPill("Digital Risk", String.format("%.1f", aiAnalysis.digitalRisk), BluePrimary)
+                }
+            }
+        }
+
+        AppCard(modifier = Modifier.fillMaxWidth()) {
+            SectionHeader("App Usage Categories (Today)")
+            Spacer(Modifier.height(8.dp))
+            if (state.usageCategoryShares.isEmpty()) {
+                Text(
+                    text = "No category usage data available yet.",
+                    style = MaterialTheme.typography.bodyMedium.copy(color = TextMuted),
+                )
+            } else {
+                state.usageCategoryShares.forEach { share ->
+                    UsageCategoryItem(
+                        category = share.category,
+                        percentage = share.percentage,
+                        minutes = share.minutes,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
+            }
+        }
+
         InsightSummaryBanner(
-            high = insightsState.insights.count { it.severity == StressLevel.HIGH },
-            mod  = insightsState.insights.count { it.severity == StressLevel.MODERATE },
-            low  = insightsState.insights.count { it.severity == StressLevel.LOW },
+            high = renderedInsights.count { it.severity == StressLevel.HIGH },
+            mod  = renderedInsights.count { it.severity == StressLevel.MODERATE },
+            low  = renderedInsights.count { it.severity == StressLevel.LOW },
         )
 
         Spacer(Modifier.height(4.dp))
         SectionHeader("Detected patterns")
 
-        insightsState.insights.forEach { insight ->
+        renderedInsights.forEach { insight ->
             InsightItem(insight)
         }
 
@@ -297,6 +377,41 @@ private fun MetricPill(label: String, value: String, color: androidx.compose.ui.
     }
 }
 
+@Composable
+private fun UsageCategoryItem(category: String, percentage: Double, minutes: Long) {
+    val pctText = String.format("%.1f", percentage)
+    val progressValue = (percentage / 100.0).toFloat().coerceIn(0f, 1f)
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = category,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    color = TextPrimary,
+                    fontWeight = FontWeight.W600,
+                ),
+            )
+            Text(
+                text = "$pctText% (${minutes}m)",
+                style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary),
+            )
+        }
+
+        LinearProgressIndicator(
+            progress = progressValue,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(8.dp)
+                .clip(RoundedCornerShape(8.dp)),
+            color = TealPrimary,
+            trackColor = Surface3,
+        )
+    }
+}
+
 @Preview(showBackground = true, backgroundColor = 0xFF0D0D0D)
 @Composable
 fun AnalyticsScreenPreview() {
@@ -304,6 +419,7 @@ fun AnalyticsScreenPreview() {
         AnalyticsScreen(
             state          = AnalyticsUiState(),
             insightsState  = InsightsUiState(),
+            aiAnalysis     = AiAnalysisUiState(),
             onFilterSelect = {},
         )
     }
@@ -383,6 +499,9 @@ private fun InsightItem(insight: AiInsight) {
         ) {
             androidx.compose.material3.Icon(
                 imageVector = when(insight.icon) {
+                    "error" -> androidx.compose.material.icons.Icons.Outlined.ErrorOutline
+                    "warning" -> androidx.compose.material.icons.Icons.Outlined.WarningAmber
+                    "insight" -> androidx.compose.material.icons.Icons.Outlined.Lightbulb
                     "smartphone" -> androidx.compose.material.icons.Icons.Default.Smartphone
                     "bedtime" -> androidx.compose.material.icons.Icons.Default.Bedtime
                     "favorite" -> androidx.compose.material.icons.Icons.Default.Favorite

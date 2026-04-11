@@ -2,4 +2,8 @@
 <resources>
 
     <style name="Theme.StressSense" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <style name="Theme.StressSense.Launcher" parent="Theme.StressSense">
+        <item name="android:windowBackground">@drawable/splash_background</item>
+    </style>
 </resources>

@@ -24,3 +24,7 @@ __pycache__/
 *.pyd
 .env
 *.env
+.venv/
+venv/
+backend/.venv/
+/file.png

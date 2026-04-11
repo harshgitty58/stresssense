@@ -22,12 +22,18 @@ import java.util.Calendar
 import com.stresssense.app.data.model.CheckUpAppointment
 import com.google.android.libraries.places.api.Places
 import com.google.android.libraries.places.api.model.AutocompletePrediction
+import com.google.android.libraries.places.api.model.Place
+import com.google.android.libraries.places.api.net.FetchPlaceRequest
 import com.google.android.libraries.places.api.net.FindAutocompletePredictionsRequest
 import com.google.android.libraries.places.api.net.PlacesClient
+import com.google.android.gms.maps.model.LatLng
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 enum class PrescriptionStatus { NONE, PENDING_DOCTOR, APPROVED }
@@ -55,9 +61,87 @@ class DawaTrackViewModel : ViewModel() {
 
     private val _dawaTrack = MutableStateFlow(DawaTrackUiState())
     val dawaTrack: StateFlow<DawaTrackUiState> = _dawaTrack.asStateFlow()
+    private var realtimeSyncJob: Job? = null
+
+    private fun stableRequestCode(seed: String): Int {
+        return seed.hashCode()
+    }
+
+    private fun startOfDayMillis(millis: Long): Long {
+        return Calendar.getInstance().apply {
+            timeInMillis = millis
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+    }
+
+    private fun setAlarmReliable(
+        alarmManager: AlarmManager,
+        triggerAtMillis: Long,
+        pendingIntent: PendingIntent
+    ) {
+        try {
+            alarmManager.setExactAndAllowWhileIdle(
+                AlarmManager.RTC_WAKEUP,
+                triggerAtMillis,
+                pendingIntent
+            )
+        } catch (e: SecurityException) {
+            // Fallback for devices where exact alarm permission is denied.
+            alarmManager.setAndAllowWhileIdle(
+                AlarmManager.RTC_WAKEUP,
+                triggerAtMillis,
+                pendingIntent
+            )
+        }
+    }
+
+    private fun parseTime(timeStr: String, defaultHour: Int, defaultMinute: Int): Pair<Int, Int> {
+        val parts = timeStr.split(":")
+        val hour = parts.getOrNull(0)?.toIntOrNull() ?: defaultHour
+        val minute = parts.getOrNull(1)?.toIntOrNull() ?: defaultMinute
+        return hour to minute
+    }
+
+    private fun combineDateAndTime(baseDateMillis: Long, hour: Int, minute: Int): Long {
+        return Calendar.getInstance().apply {
+            timeInMillis = baseDateMillis
+            set(Calendar.HOUR_OF_DAY, hour)
+            set(Calendar.MINUTE, minute)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+    }
 
     init {
-        fetchSavedMedicines(null) // Context is not available here, handled in fetch
+        refreshAllFromServer(null)
+        startRealtimeSync()
+    }
+
+    override fun onCleared() {
+        realtimeSyncJob?.cancel()
+        super.onCleared()
+    }
+
+    private fun startRealtimeSync() {
+        if (realtimeSyncJob?.isActive == true) return
+
+        realtimeSyncJob = viewModelScope.launch {
+            while (isActive) {
+                delay(6000)
+                refreshAllFromServer(null)
+            }
+        }
+    }
+
+    private fun refreshAllFromServer(context: Context?) {
+        viewModelScope.launch {
+            fetchSavedMedicines(context)
+            fetchPrescriptionsAndEntries()
+            fetchCheckups()
+        }
     }
 
     private fun fetchSavedMedicines(context: Context?) {
@@ -71,7 +155,7 @@ class DawaTrackViewModel : ViewModel() {
                 // If we have a context (e.g. from a manual refresh or later call), 
                 // we should re-schedule alarms
                 context?.let { ctx ->
-                    results.forEach { scheduleAlarmsForMedicine(ctx, it) }
+                    results.forEach { scheduleAlarmsForMedicine(ctx, it, allowImmediateCatchUp = false) }
                 }
             } catch (e: Exception) {
                 Log.e("SupabaseFetch", "Error loading saved meds", e)
@@ -81,7 +165,50 @@ class DawaTrackViewModel : ViewModel() {
 
     fun refreshAlarms(context: Context) {
         _dawaTrack.value.savedMedicines.forEach {
-            scheduleAlarmsForMedicine(context, it)
+            scheduleAlarmsForMedicine(context, it, allowImmediateCatchUp = false)
+        }
+        refreshAllFromServer(context)
+    }
+
+    private suspend fun fetchPrescriptionsAndEntries() {
+        var fetchedPrescriptions: List<com.stresssense.app.data.model.Prescription>? = null
+        var fetchedEntries: List<com.stresssense.app.data.model.PrescriptionMedicineEntry>? = null
+
+        try {
+            fetchedPrescriptions = supabase.postgrest.from("prescriptions")
+                .select()
+                .decodeList<com.stresssense.app.data.model.Prescription>()
+        } catch (e: Exception) {
+            Log.e("SupabaseFetch", "Error loading prescriptions list", e)
+            _dawaTrack.update { it.copy(error = "Failed to load prescriptions: ${e.message}") }
+        }
+
+        try {
+            fetchedEntries = supabase.postgrest.from("prescription_entries")
+                .select()
+                .decodeList<com.stresssense.app.data.model.PrescriptionMedicineEntry>()
+        } catch (e: Exception) {
+            Log.e("SupabaseFetch", "Error loading prescription entries", e)
+            _dawaTrack.update { it.copy(error = "Failed to load prescription entries: ${e.message}") }
+        }
+
+        _dawaTrack.update {
+            it.copy(
+                userPrescriptions = fetchedPrescriptions ?: it.userPrescriptions,
+                prescriptionMedicines = fetchedEntries ?: it.prescriptionMedicines
+            )
+        }
+    }
+
+    private suspend fun fetchCheckups() {
+        try {
+            val checkups = supabase.postgrest.from("checkup_appointments")
+                .select()
+                .decodeList<CheckUpAppointment>()
+
+            _dawaTrack.update { it.copy(checkups = checkups) }
+        } catch (e: Exception) {
+            Log.e("SupabaseFetch", "Error loading checkups", e)
         }
     }
 
@@ -103,17 +230,30 @@ class DawaTrackViewModel : ViewModel() {
                 val filteredResults = results.filter { med ->
                     val name = med.name?.lowercase() ?: ""
                     val comp = med.shortComposition?.lowercase() ?: ""
-                    name.contains(lowerQuery) || comp.contains(lowerQuery)
+                    val manufacturer = med.manufacturer?.lowercase() ?: ""
+                    val sideEffects = med.sideEffects?.lowercase() ?: ""
+                    val uses = med.uses?.lowercase() ?: ""
+                    name.contains(lowerQuery) ||
+                        comp.contains(lowerQuery) ||
+                        manufacturer.contains(lowerQuery) ||
+                        sideEffects.contains(lowerQuery) ||
+                        uses.contains(lowerQuery)
                 }
                 
                 val sortedResults = filteredResults.sortedWith(compareBy<Medicine> { med ->
                     val name = med.name?.lowercase() ?: ""
                     val comp = med.shortComposition?.lowercase() ?: ""
+                    val manufacturer = med.manufacturer?.lowercase() ?: ""
+                    val sideEffects = med.sideEffects?.lowercase() ?: ""
+                    val uses = med.uses?.lowercase() ?: ""
                     when {
                         name == lowerQuery -> 0
                         name.startsWith(lowerQuery) -> 1
                         comp.contains(lowerQuery) -> 2
-                        else -> 3
+                        manufacturer.contains(lowerQuery) -> 3
+                        uses.contains(lowerQuery) -> 4
+                        sideEffects.contains(lowerQuery) -> 5
+                        else -> 6
                     }
                 }.thenBy { it.name })
 
@@ -172,7 +312,7 @@ class DawaTrackViewModel : ViewModel() {
                 _dawaTrack.update { it.copy(savedMedicines = it.savedMedicines + insertedMed) }
 
                 // 3. Schedule alarms
-                scheduleAlarmsForMedicine(context, insertedMed)
+                scheduleAlarmsForMedicine(context, insertedMed, allowImmediateCatchUp = true)
             } catch (e: Exception) {
                 Log.e("SupabaseSave", "Error saving medicine", e)
                 _dawaTrack.update { it.copy(error = "Failed to save to cloud: ${e.message}") }
@@ -183,10 +323,13 @@ class DawaTrackViewModel : ViewModel() {
     fun removeSavedMedicine(savedMed: SavedMedicine) {
         viewModelScope.launch {
             try {
-                // Remove from Supabase (simplified delete without explicit filter)
                 savedMed.id?.let { medId ->
                     try {
-                        supabase.from("saved_medicines").delete()
+                        supabase.from("saved_medicines").delete {
+                            filter {
+                                eq("id", medId)
+                            }
+                        }
                     } catch (e: Exception) {
                         Log.e("SupabaseDelete", "Delete call failed", e)
                     }
@@ -226,13 +369,22 @@ class DawaTrackViewModel : ViewModel() {
 
                 // 2. Save Prescription to DB
                 val insertedPrescription = supabase.postgrest.from("prescriptions")
-                    .insert(prescription.copy(imageUrl = finalImageUrl))
+                    .insert(prescription.copy(imageUrl = finalImageUrl)) {
+                        select()
+                    }
                     .decodeSingle<com.stresssense.app.data.model.Prescription>()
 
+                val insertedPrescriptionId = insertedPrescription.id
+                if (insertedPrescriptionId.isNullOrBlank()) {
+                    throw IllegalStateException("Prescription saved but no ID returned from Supabase")
+                }
+
                 // 3. Save Medicines linked to Prescription
-                val medsToInsert = medicines.map { it.copy(prescriptionId = insertedPrescription.id!!) }
+                val medsToInsert = medicines.map { it.copy(prescriptionId = insertedPrescriptionId) }
                 val insertedMeds = supabase.postgrest.from("prescription_entries")
-                    .insert(medsToInsert)
+                    .insert(medsToInsert) {
+                        select()
+                    }
                     .decodeList<com.stresssense.app.data.model.PrescriptionMedicineEntry>()
 
                 // 4. Update UI
@@ -241,6 +393,8 @@ class DawaTrackViewModel : ViewModel() {
                     prescriptionMedicines = it.prescriptionMedicines + insertedMeds,
                     isLoading = false
                 ) }
+
+                refreshAllFromServer(context)
 
                 // 5. Schedule Alarms for each medicine's frequencies
                 insertedMeds.forEach { schedulePrescriptionAlarms(context, it) }
@@ -299,6 +453,28 @@ class DawaTrackViewModel : ViewModel() {
         }
     }
 
+    fun fetchPlaceCoordinates(placeId: String, onResolved: (LatLng?, String?) -> Unit) {
+        val client = placesClient
+        if (client == null) {
+            onResolved(null, null)
+            return
+        }
+
+        val request = FetchPlaceRequest.newInstance(
+            placeId,
+            listOf(Place.Field.NAME, Place.Field.LAT_LNG)
+        )
+
+        client.fetchPlace(request)
+            .addOnSuccessListener { response ->
+                onResolved(response.place.latLng, response.place.name)
+            }
+            .addOnFailureListener { err ->
+                Log.e("Places", "Place details fetch failed", err)
+                onResolved(null, null)
+            }
+    }
+
     fun saveCheckup(context: Context, appointment: CheckUpAppointment) {
         viewModelScope.launch {
             _dawaTrack.update { it.copy(isLoading = true) }
@@ -311,6 +487,8 @@ class DawaTrackViewModel : ViewModel() {
                     checkups = it.checkups + inserted,
                     isLoading = false
                 ) }
+
+                refreshAllFromServer(context)
 
                 scheduleCheckupAlarms(context, inserted)
             } catch (e: Exception) {
@@ -333,33 +511,43 @@ class DawaTrackViewModel : ViewModel() {
             if (pref.enabled) {
                 val timeParts = pref.time.split(":")
                 if (timeParts.size == 2) {
+                    val hour = timeParts[0].toIntOrNull() ?: 9
+                    val minute = timeParts[1].toIntOrNull() ?: 0
+
                     val cal = Calendar.getInstance().apply {
                         timeInMillis = appointment.appointmentDate
                         add(Calendar.DAY_OF_YEAR, -daysBefore)
-                        set(Calendar.HOUR_OF_DAY, timeParts[0].toInt())
-                        set(Calendar.MINUTE, timeParts[1].toInt())
+                        set(Calendar.HOUR_OF_DAY, hour)
+                        set(Calendar.MINUTE, minute)
                         set(Calendar.SECOND, 0)
+                        set(Calendar.MILLISECOND, 0)
                     }
 
-                    if (cal.timeInMillis > System.currentTimeMillis()) {
-                        val intent = Intent("com.stresssense.app.ALARM_NOTIFICATION").apply {
+                    val now = System.currentTimeMillis()
+                    val reminderDateIsToday = startOfDayMillis(cal.timeInMillis) == startOfDayMillis(now)
+                    val triggerTime = if (reminderDateIsToday && cal.timeInMillis <= now) {
+                        now + 15_000L
+                    } else {
+                        cal.timeInMillis
+                    }
+
+                    if (triggerTime > now) {
+                        val requestCode = stableRequestCode("checkup_${appointment.id ?: appointment.locationName}_${appointment.appointmentDate}_$daysBefore")
+                        val intent = Intent(context, ExpiryNotificationReceiver::class.java).apply {
+                            action = "com.stresssense.app.ALARM_NOTIFICATION"
                             putExtra("medicine_name", label)
                             putExtra("message", "$label: Visit ${appointment.doctorName} at ${appointment.locationName}")
-                            putExtra("notification_id", appointment.id.hashCode() + daysBefore)
+                            putExtra("notification_id", requestCode)
                         }
 
                         val pendingIntent = PendingIntent.getBroadcast(
                             context,
-                            appointment.id.hashCode() + daysBefore,
+                            requestCode,
                             intent,
                             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                         )
 
-                        alarmManager.setExactAndAllowWhileIdle(
-                            AlarmManager.RTC_WAKEUP,
-                            cal.timeInMillis,
-                            pendingIntent
-                        )
+                        setAlarmReliable(alarmManager, triggerTime, pendingIntent)
                         Log.d("DawaTrack", "Scheduled checkup alarm: ${appointment.doctorName} - $label")
                     }
                 }
@@ -376,43 +564,71 @@ class DawaTrackViewModel : ViewModel() {
         if (entry.noonEnabled) frequencies.add(Triple("Noon", entry.noonTime ?: "13:00", entry.noonPreference ?: ""))
         if (entry.nightEnabled) frequencies.add(Triple("Night", entry.nightTime ?: "20:00", entry.nightPreference ?: ""))
 
-        frequencies.forEach { (label, timeStr, pref) ->
-            val parts = timeStr.split(":")
-            if (parts.size == 2) {
-                val cal = Calendar.getInstance().apply {
-                    set(Calendar.HOUR_OF_DAY, parts[0].toInt())
-                    set(Calendar.MINUTE, parts[1].toInt())
-                    set(Calendar.SECOND, 0)
-                    if (timeInMillis <= System.currentTimeMillis()) {
-                        add(Calendar.DAY_OF_YEAR, 1) // Schedule for tomorrow if time passed
-                    }
-                }
+        val now = System.currentTimeMillis()
+        val selectedDate = entry.expiryDate
 
-                val intent = Intent("com.stresssense.app.ALARM_NOTIFICATION").apply {
+        frequencies.forEach { (label, timeStr, pref) ->
+            val (hour, minute) = parseTime(timeStr, 8, 0)
+            val triggerTime = if (selectedDate != null) {
+                val target = combineDateAndTime(selectedDate, hour, minute)
+                val targetIsToday = startOfDayMillis(target) == startOfDayMillis(now)
+
+                if (targetIsToday && target <= now) {
+                    now + 15_000L
+                } else {
+                    target
+                }
+            } else {
+                // Backward compatibility when no date is provided: keep daily behavior.
+                Calendar.getInstance().apply {
+                    set(Calendar.HOUR_OF_DAY, hour)
+                    set(Calendar.MINUTE, minute)
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
+                    if (timeInMillis <= now) {
+                        add(Calendar.DAY_OF_YEAR, 1)
+                    }
+                }.timeInMillis
+            }
+
+            if (triggerTime > now) {
+
+                val requestCode = stableRequestCode("prescription_${entry.id ?: entry.medicineName}_${label}_$timeStr")
+                val intent = Intent(context, ExpiryNotificationReceiver::class.java).apply {
+                    action = "com.stresssense.app.ALARM_NOTIFICATION"
                     putExtra("medicine_name", entry.medicineName)
                     putExtra("message", "Time for your $label medicine: ${entry.medicineName} ($pref)")
-                    putExtra("notification_id", entry.id.hashCode() + label.hashCode())
+                    putExtra("notification_id", requestCode)
                 }
 
                 val pendingIntent = PendingIntent.getBroadcast(
                     context,
-                    entry.id.hashCode() + label.hashCode(),
+                    requestCode,
                     intent,
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
 
-                alarmManager.setInexactRepeating(
-                    AlarmManager.RTC_WAKEUP,
-                    cal.timeInMillis,
-                    AlarmManager.INTERVAL_DAY,
-                    pendingIntent
-                )
-                Log.d("DawaTrack", "Scheduled prescription alarm: ${entry.medicineName} at $label ($timeStr)")
+                if (selectedDate != null) {
+                    setAlarmReliable(alarmManager, triggerTime, pendingIntent)
+                    Log.d("DawaTrack", "Scheduled dated prescription alarm: ${entry.medicineName} at $label ($timeStr)")
+                } else {
+                    alarmManager.setInexactRepeating(
+                        AlarmManager.RTC_WAKEUP,
+                        triggerTime,
+                        AlarmManager.INTERVAL_DAY,
+                        pendingIntent
+                    )
+                    Log.d("DawaTrack", "Scheduled recurring prescription alarm: ${entry.medicineName} at $label ($timeStr)")
+                }
             }
         }
     }
 
-    private fun scheduleAlarmsForMedicine(context: Context, savedMed: SavedMedicine) {
+    private fun scheduleAlarmsForMedicine(
+        context: Context,
+        savedMed: SavedMedicine,
+        allowImmediateCatchUp: Boolean = false
+    ) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val intervals = mutableListOf<Pair<Long, String>>()
 
@@ -422,33 +638,38 @@ class DawaTrackViewModel : ViewModel() {
         if (savedMed.remind15Days) intervals.add(15L to "Your medicine ${savedMed.medicine.name} expires in 15 days!")
 
         intervals.forEachIndexed { index, (daysBefore, message) ->
-            val triggerTime = savedMed.expiryDate - (daysBefore * 24 * 60 * 60 * 1000L)
+            val rawTriggerTime = savedMed.expiryDate - (daysBefore * 24 * 60 * 60 * 1000L)
+            val now = System.currentTimeMillis()
+            val isSameDayReminder = daysBefore == 0L
+            val isForToday = startOfDayMillis(savedMed.expiryDate) == startOfDayMillis(now)
+
+            // If user picked today but selected a time that already passed,
+            // fire shortly so testing and same-day behavior remain reliable.
+            val triggerTime = if (allowImmediateCatchUp && isSameDayReminder && isForToday && rawTriggerTime <= now) {
+                now + 15_000L
+            } else {
+                rawTriggerTime
+            }
             
             // Only schedule if time is in the future
             if (triggerTime > System.currentTimeMillis()) {
-                val intent = Intent("com.stresssense.app.ALARM_NOTIFICATION").apply {
+                val requestCode = stableRequestCode("expiry_${savedMed.id ?: savedMed.medicineName}_${savedMed.expiryDate}_$daysBefore")
+                val intent = Intent(context, ExpiryNotificationReceiver::class.java).apply {
+                    action = "com.stresssense.app.ALARM_NOTIFICATION"
                     putExtra("medicine_name", savedMed.medicine.name)
                     putExtra("message", message)
-                    putExtra("notification_id", savedMed.id.hashCode() + index)
+                    putExtra("notification_id", requestCode)
                 }
 
                 val pendingIntent = PendingIntent.getBroadcast(
                     context,
-                    savedMed.id.hashCode() + index,
+                    requestCode,
                     intent,
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
 
-                try {
-                    alarmManager.setExactAndAllowWhileIdle(
-                        AlarmManager.RTC_WAKEUP,
-                        triggerTime,
-                        pendingIntent
-                    )
-                    Log.d("DawaTrack", "Scheduled medicine expiry alarm: ${savedMed.medicine.name} for $triggerTime")
-                } catch (e: SecurityException) {
-                    Log.e("DawaTrack", "Exact alarm permission not granted", e)
-                }
+                setAlarmReliable(alarmManager, triggerTime, pendingIntent)
+                Log.d("DawaTrack", "Scheduled medicine expiry alarm: ${savedMed.medicine.name} for $triggerTime")
             }
         }
     }
